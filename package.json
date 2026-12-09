@@ -4,6 +4,11 @@
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
   "version": "0.5.0",
   "publisher": "local",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0A4C9E",
+    "theme": "dark"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
