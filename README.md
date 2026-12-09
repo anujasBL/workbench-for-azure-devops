@@ -257,6 +257,7 @@ Nothing is checked while VS Code is in the background; the check runs as soon as
 The views and panels use the Azure DevOps color scheme:
 - Status colors for runs, stages, votes and pull requests.
 - The default process colors for work item types (Bug, User Story, Task, Feature, Epic and others) and state categories (Proposed, In Progress, Resolved, Completed).
+- Service colors for the group rows, as Azure DevOps colors its service icons: Boards green for **Assigned to me** and queries, Repos orange for the pull request groups, and Pipelines blue for release pipelines. Rows that have a status (pull requests, runs, approvals) keep their status color instead.
 
 Each color is a theme color you can change with `workbench.colorCustomizations`, for example:
 
@@ -334,6 +335,14 @@ To publish to the Marketplace, set `publisher` in `package.json` to your publish
 
 
 
+### Icons
+
+The icons in the trees and view titles are from Microsoft's open-source [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, see [media/icons/LICENSE-fluentui-system-icons.txt](media/icons/LICENSE-fluentui-system-icons.txt)). They are bundled as an icon font, `media/icons/ado-workbench-icons.woff`, and contributed as `adoWorkbench-*` icons, so they follow your theme and can be colored.
+
+To change them, edit the SVGs in `media/icons/src/` (the file name is the icon id) and keep the code points in `media/icons/codepoints.json`. Then rebuild the font with [fantasticon](https://github.com/tancredi/fantasticon) (WOFF output, `normalize`, `fontHeight` 1000, those code points).
+
+The extension icon and the Activity Bar icon (`media/icon.svg`, `media/ado.svg`) are original artwork, not the Azure DevOps logo.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Bundled Fluent UI icons: MIT, © Microsoft Corporation.

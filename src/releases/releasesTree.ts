@@ -85,7 +85,7 @@ export class ReleasesTreeProvider implements vscode.TreeDataProvider<ReleaseTree
       case 'pipelines': {
         const item = new vscode.TreeItem('Release pipelines', vscode.TreeItemCollapsibleState.Expanded);
         item.id = 'pipelines';
-        item.iconPath = themeIcon('rocket', 'running');
+        item.iconPath = themeIcon('adoWorkbench-release', 'pipelines');
         return item;
       }
       case 'folder': {
@@ -97,7 +97,7 @@ export class ReleasesTreeProvider implements vscode.TreeDataProvider<ReleaseTree
       case 'definition': {
         const item = new vscode.TreeItem(node.definition.name, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `def:${node.definition.id}`;
-        item.iconPath = themeIcon('rocket', 'running');
+        item.iconPath = themeIcon('adoWorkbench-pipeline', 'pipelines');
         item.contextValue = 'releaseDefinition';
         item.tooltip = `Release pipeline ${node.definition.name}\nExpand to see its latest releases. Use + to create a release.`;
         return item;
@@ -124,7 +124,7 @@ export class ReleasesTreeProvider implements vscode.TreeDataProvider<ReleaseTree
       count > 0 || error ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None,
     );
     item.id = 'approvals';
-    item.iconPath = themeIcon(count > 0 ? 'bell-dot' : 'bell', count > 0 ? 'attention' : 'neutral');
+    item.iconPath = themeIcon('adoWorkbench-approval', count > 0 ? 'attention' : 'neutral');
     item.description = error ? 'could not load' : count > 0 ? `${count} waiting` : 'nothing waiting';
     item.tooltip = 'Pre- and post-deployment approvals assigned to you or to a group you are in.';
     return item;

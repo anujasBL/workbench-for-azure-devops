@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "local",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -213,6 +213,36 @@
         }
       },
       {
+        "id": "adoWorkbench.service.boards",
+        "description": "Azure Boards icons: work item queries and groups.",
+        "defaults": {
+          "dark": "#3CB878",
+          "light": "#1E8A4C",
+          "highContrast": "#5FD08F",
+          "highContrastLight": "#176B3B"
+        }
+      },
+      {
+        "id": "adoWorkbench.service.repos",
+        "description": "Azure Repos icons: pull request groups.",
+        "defaults": {
+          "dark": "#F07B3F",
+          "light": "#C9501C",
+          "highContrast": "#FF9A66",
+          "highContrastLight": "#A33F12"
+        }
+      },
+      {
+        "id": "adoWorkbench.service.pipelines",
+        "description": "Azure Pipelines icons: release pipelines and definitions.",
+        "defaults": {
+          "dark": "#3899EC",
+          "light": "#0078D4",
+          "highContrast": "#3794FF",
+          "highContrastLight": "#0F4A85"
+        }
+      },
+      {
         "id": "adoWorkbench.workItem.epic",
         "description": "Epic work items.",
         "defaults": {
@@ -336,23 +366,28 @@
       "adoWorkbench": [
         {
           "id": "adoWorkbench.pullRequests",
-          "name": "Pull Requests"
+          "name": "Pull Requests",
+          "icon": "media/views/pullRequests.svg"
         },
         {
           "id": "adoWorkbench.pipelines",
-          "name": "Pipelines"
+          "name": "Pipelines",
+          "icon": "media/views/pipelines.svg"
         },
         {
           "id": "adoWorkbench.releases",
-          "name": "Releases"
+          "name": "Releases",
+          "icon": "media/views/releases.svg"
         },
         {
           "id": "adoWorkbench.workItems",
-          "name": "Work Items"
+          "name": "Work Items",
+          "icon": "media/views/workItems.svg"
         },
         {
           "id": "adoWorkbench.sprint",
-          "name": "Sprint"
+          "name": "Sprint",
+          "icon": "media/views/sprint.svg"
         }
       ]
     },
@@ -1290,6 +1325,127 @@
           "group": "navigation"
         }
       ]
+    },
+    "icons": {
+      "adoWorkbench-work-items": {
+        "description": "Work items (Azure Boards)",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "adoWorkbench-task": {
+        "description": "Task work item",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "adoWorkbench-bug": {
+        "description": "Bug work item",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "adoWorkbench-story": {
+        "description": "User Story, Product Backlog Item or Requirement",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "adoWorkbench-feature": {
+        "description": "Feature work item",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "adoWorkbench-epic": {
+        "description": "Epic work item",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "adoWorkbench-issue": {
+        "description": "Issue or Impediment work item",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "adoWorkbench-test": {
+        "description": "Test Case, Test Plan or Test Suite",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "adoWorkbench-work-item": {
+        "description": "Other work item types",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "adoWorkbench-sprint": {
+        "description": "Sprint (iteration)",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "adoWorkbench-query": {
+        "description": "Work item query",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E00B"
+        }
+      },
+      "adoWorkbench-pull-request": {
+        "description": "Pull request",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E00C"
+        }
+      },
+      "adoWorkbench-pipeline": {
+        "description": "Pipeline",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E00D"
+        }
+      },
+      "adoWorkbench-release": {
+        "description": "Release pipeline",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E00E"
+        }
+      },
+      "adoWorkbench-approval": {
+        "description": "Approval waiting for you",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E00F"
+        }
+      },
+      "adoWorkbench-person": {
+        "description": "Created by me",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E010"
+        }
+      },
+      "adoWorkbench-review": {
+        "description": "Waiting for my review",
+        "default": {
+          "fontPath": "./media/icons/ado-workbench-icons.woff",
+          "fontCharacter": "\\E011"
+        }
+      }
     }
   },
   "scripts": {

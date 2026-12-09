@@ -17,9 +17,9 @@ const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 const CATEGORY_ICON: Record<Category, string> = {
-  createdByMe: 'account',
-  reviewing: 'eye',
-  allActive: 'git-pull-request',
+  createdByMe: 'adoWorkbench-person',
+  reviewing: 'adoWorkbench-review',
+  allActive: 'adoWorkbench-pull-request',
 };
 
 /**
@@ -86,7 +86,7 @@ export class PrTreeProvider implements vscode.TreeDataProvider<PrTreeNode>, vsco
           node.category === 'allActive' ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded,
         );
         item.id = `cat:${node.category}`;
-        item.iconPath = new vscode.ThemeIcon(CATEGORY_ICON[node.category]);
+        item.iconPath = new vscode.ThemeIcon(CATEGORY_ICON[node.category], new vscode.ThemeColor(colorId('repos')));
         item.contextValue = 'prCategory';
         return item;
       }
@@ -121,7 +121,7 @@ export class PrTreeProvider implements vscode.TreeDataProvider<PrTreeNode>, vsco
     item.description = parts.join(' · ');
     // Colored by where the review stands, so problems stand out in the list.
     const tone = PR_TONE[prTone(pr)];
-    item.iconPath = new vscode.ThemeIcon(pr.isDraft ? 'git-pull-request-draft' : 'git-pull-request', new vscode.ThemeColor(colorId(tone.key)));
+    item.iconPath = new vscode.ThemeIcon(pr.isDraft ? 'git-pull-request-draft' : 'adoWorkbench-pull-request', new vscode.ThemeColor(colorId(tone.key)));
     const md = new vscode.MarkdownString(undefined, true);
     md.supportHtml = true;
     md.appendMarkdown(`${hoverDot(tone.key)} **#${pr.pullRequestId}** `).appendText(pr.title);

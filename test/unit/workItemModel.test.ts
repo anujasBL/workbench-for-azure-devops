@@ -133,7 +133,9 @@ describe('workItemModel', () => {
   });
 
   it('picks icons by type', () => {
-    assert.strictEqual(workItemIcon('Bug'), 'bug');
-    assert.strictEqual(workItemIcon('Custom Thing'), 'circle-outline');
+    assert.strictEqual(workItemIcon('Bug'), 'adoWorkbench-bug');
+    assert.strictEqual(workItemIcon('Task'), 'adoWorkbench-task');
+    assert.strictEqual(workItemIcon('Product Backlog Item'), 'adoWorkbench-story');
+    assert.strictEqual(workItemIcon('Custom Thing'), 'adoWorkbench-work-item');
   });
 });

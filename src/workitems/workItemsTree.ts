@@ -44,7 +44,7 @@ export class WorkItemsTreeProvider implements vscode.TreeDataProvider<WorkItemTr
       case 'assigned': {
         const item = new vscode.TreeItem('Assigned to me', vscode.TreeItemCollapsibleState.Expanded);
         item.id = 'assigned';
-        item.iconPath = new vscode.ThemeIcon('account', new vscode.ThemeColor(colorId('running')));
+        item.iconPath = new vscode.ThemeIcon('adoWorkbench-work-items', new vscode.ThemeColor(colorId('boards')));
         return item;
       }
       case 'folder': {
@@ -56,7 +56,7 @@ export class WorkItemsTreeProvider implements vscode.TreeDataProvider<WorkItemTr
       case 'query': {
         const item = new vscode.TreeItem(node.query.name, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `query:${node.query.id}`;
-        item.iconPath = new vscode.ThemeIcon('filter');
+        item.iconPath = new vscode.ThemeIcon('adoWorkbench-query', new vscode.ThemeColor(colorId('boards')));
         item.tooltip = node.query.path;
         item.contextValue = 'workItemQuery';
         return item;

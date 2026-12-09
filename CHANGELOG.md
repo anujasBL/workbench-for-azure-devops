@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- **Azure DevOps–style icons** from Microsoft's Fluent UI System Icons: work item types as on Azure Boards (the clipboard with a check for Tasks, bug, book, trophy, crown and others, in their type colors), plus icons for pull requests, queries, releases, release pipelines and approvals. Each view also has an icon, shown when you move it to the panel or its own Activity Bar slot.
+- **Service colors** for group rows, as in Azure DevOps: Boards green (Assigned to me, queries), Repos orange (pull request groups) and Pipelines blue (release pipelines). New theme colors `adoWorkbench.service.boards`, `.repos` and `.pipelines`.
+- **New extension icon**: the DevOps loop with a cloud badge, and a matching Activity Bar icon.
+
 ## 0.5.0
 
 - **Renamed to Workbench for Azure DevOps** (was ADO Workbench for Azure DevOps). The extension ID, commands and settings (`adoWorkbench.*`) are unchanged, so existing settings and sign-in carry over. The output channel is now named "Workbench for Azure DevOps".

@@ -25,6 +25,10 @@ export const PALETTE = {
   running: entry('status.running', 'Running runs, deploying stages and active pull requests.', '#3899EC', '#0078D4', '#3794FF', '#0F4A85'),
   neutral: entry('status.neutral', 'Canceled, skipped, queued, draft and abandoned items.', '#9D9D9D', '#8A8886', '#C0C0C0', '#5E5E5E'),
   attention: entry('status.attention', 'Items waiting for you, such as release approvals.', '#B48EE0', '#8661C5', '#C9A6FF', '#5C2E91'),
+  // Azure DevOps services, for the group rows of each view (as the service icons are colored in Azure DevOps)
+  boards: entry('service.boards', 'Azure Boards icons: work item queries and groups.', '#3CB878', '#1E8A4C', '#5FD08F', '#176B3B'),
+  repos: entry('service.repos', 'Azure Repos icons: pull request groups.', '#F07B3F', '#C9501C', '#FF9A66', '#A33F12'),
+  pipelines: entry('service.pipelines', 'Azure Pipelines icons: release pipelines and definitions.', '#3899EC', '#0078D4', '#3794FF', '#0F4A85'),
   // work item types (Azure DevOps default process colors)
   epic: entry('workItem.epic', 'Epic work items.', '#FF8C1A', '#E06C00'),
   feature: entry('workItem.feature', 'Feature work items.', '#A66BC7', '#773B93'),

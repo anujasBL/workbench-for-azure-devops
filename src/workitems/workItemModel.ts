@@ -186,19 +186,26 @@ export function textToCommentHtml(text: string): string {
     .join('');
 }
 
+/**
+ * Icons contributed by this extension (Fluent UI System Icons, see
+ * media/icons), chosen to look like the work item type icons in Azure Boards.
+ */
 const TYPE_ICONS: Record<string, string> = {
-  bug: 'bug',
-  task: 'tasklist',
-  'user story': 'book',
-  'product backlog item': 'book',
-  requirement: 'book',
-  issue: 'issues',
-  impediment: 'issues',
-  feature: 'trophy',
-  epic: 'crown',
-  'test case': 'beaker',
+  bug: 'adoWorkbench-bug',
+  task: 'adoWorkbench-task',
+  'user story': 'adoWorkbench-story',
+  'product backlog item': 'adoWorkbench-story',
+  requirement: 'adoWorkbench-story',
+  issue: 'adoWorkbench-issue',
+  impediment: 'adoWorkbench-issue',
+  feature: 'adoWorkbench-feature',
+  epic: 'adoWorkbench-epic',
+  'test case': 'adoWorkbench-test',
+  'test plan': 'adoWorkbench-test',
+  'test suite': 'adoWorkbench-test',
 };
 
+/** Icon id for a work item type; usable in ThemeIcon and as $(id) in labels. */
 export function workItemIcon(type: string): string {
-  return TYPE_ICONS[type.toLowerCase()] ?? 'circle-outline';
+  return TYPE_ICONS[type.toLowerCase()] ?? 'adoWorkbench-work-item';
 }

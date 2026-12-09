@@ -1,6 +1,10 @@
 **
 !dist/extension.js
-!media/**
+!media/*.svg
+!media/*.png
+!media/views/**
+!media/icons/*.woff
+!media/icons/LICENSE-fluentui-system-icons.txt
 !package.json
 !README.md
 !CHANGELOG.md
