@@ -1,0 +1,70 @@
+# Changelog
+
+## 0.5.0
+
+- **Renamed to Workbench for Azure DevOps** (was ADO Workbench for Azure DevOps). The extension ID, commands and settings (`adoWorkbench.*`) are unchanged, so existing settings and sign-in carry over. The output channel is now named "Workbench for Azure DevOps".
+- **Create Pull Request** from the current branch (Pull Requests view title, Source Control title bar, Command Palette):
+  - offers to push the branch first
+  - target branch with the default first; an existing pull request for the same branches is opened instead of duplicated
+  - title and description suggested from the commits or branch name
+  - work items mentioned in the branch name or commits (`#123`, `AB#123`) are linked; items assigned to you are offered
+  - reviewers from your teams, draft, and auto-complete
+  - a confirmation before anything is created
+- **Checks: why a pull request can't complete.** The overview lists every branch policy with its result (build validation, reviewers, comments, work item linking, status checks), plus draft, conflicts and required reviewers. The header and the tree show a summary; **Complete…** explains what blocks it and offers auto-complete first.
+- **Notifications and badges** for your finished pipeline runs, new review requests, votes on your pull requests and release approvals waiting for you. Badges on the Pull Requests, Pipelines and Releases views. Checked only while VS Code is focused; each kind can be turned off.
+- **Sprint view**: your team's current iteration grouped into To do, In progress, Resolved and Done, with days left and remaining work. Filter to your items, switch team, and change state, assign to yourself, set remaining work or priority.
+- New commands on work items: **Assign to Me**, **Set Remaining Work…**, **Set Priority…**.
+- Personal access tokens now also need **Project and Team: Read** (`vso.project`) for teams.
+
+## 0.4.0
+
+- **Releases view, reorganized:**
+  - Two groups: **Needs my approval** (with a count) and **Release pipelines**.
+  - Each release row shows all its stages in order with status symbols, such as `✓ Dev › ⟳ QA › ⏸ Prod`.
+  - Expanding a stage shows its pre-deployment approvals, then the deployment, then its post-deployment approvals.
+  - Each approval shows its status, approver or the person who acted, and whether you can approve it.
+- **Pre- and post-deployment approvals are labeled everywhere:**
+  - in row text ("Production: pre-deployment approval")
+  - in distinct icons for each phase
+  - in stage statuses ("Pre-deployment approval pending")
+  - in hovers that say what each phase means
+- **Choose stages when creating a release:**
+  - Every stage is listed with its trigger.
+  - Untick automatic stages to hold them back, or tick manual and after-stage stages to deploy them right away.
+  - The confirmation lists what deploys now and what waits.
+
+## 0.3.0
+
+- **Azure DevOps colors.** Pipeline runs, release stages, pull requests and work items use the Azure DevOps palette:
+  - Pull request icons show where the review stands: approved, waiting for author, rejected or merge conflicts.
+  - Work item icons use their type's color.
+  - Changed files in a pull request show Source Control–style A/M/D/R badges.
+  - Hovers include colored status and state dots.
+  - All the colors are theme colors you can customize.
+- **Pull request overview, redesigned after Azure Repos:**
+  - a status pill and branch chips
+  - colored vote buttons
+  - reviewer avatars with vote badges
+  - work items with type colors and state dots
+  - comment threads with status pills
+  - a sidebar for reviewers and work items
+- **Work item view, redesigned after Azure Boards:**
+  - a header bar in the type's color, with the assignee's avatar and the state's color dot
+  - a Details sidebar
+  - tags as pills
+  - related work
+  - avatars in the discussion
+
+## 0.2.0
+
+- **Releases** (classic release pipelines): a new view lists release pipelines in their folders, their recent releases and each release's stages, plus the approvals waiting for you. You can create a release (choosing build versions and which stages deploy automatically), deploy, redeploy or cancel a stage, and approve or reject deployments.
+- Personal access tokens need one more scope for releases: Release (manage), or Release (execute) if you don't approve releases.
+
+## 0.1.0
+
+First version.
+
+- Connects with no setup: reads the git remote (dev.azure.com and visualstudio.com, over HTTPS or SSH) and signs in with a Microsoft account, or with a personal access token as a fallback.
+- **Pull requests**: lists pull requests you created, pull requests waiting for your review, and all active ones. An overview shows the description, reviewers, linked work items, files and discussion. Diffs show inline comment threads, where you can reply, resolve, reactivate and start new threads. You can also vote, check out the branch, and complete the pull request (now or with auto-complete).
+- **Pipelines**: shows runs for the current branch, with a status bar item for the latest run. Expanding a run shows its stages, jobs and steps. Step logs open in an editor, with clickable file locations. You can jump from an error to the file it reports, re-run failed jobs, run a pipeline again, queue a pipeline, and cancel a run.
+- **Work items**: shows items assigned to you and your saved queries. You can open an item, change its state, comment on it, create a branch from it, and link it to a commit or a pull request.

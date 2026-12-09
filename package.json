@@ -1,0 +1,1314 @@
+{
+  "name": "ado-workbench",
+  "displayName": "Workbench for Azure DevOps",
+  "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
+  "version": "0.5.0",
+  "publisher": "local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anujasBL/workbench-for-azure-devops.git"
+  },
+  "bugs": {
+    "url": "https://github.com/anujasBL/workbench-for-azure-devops/issues"
+  },
+  "homepage": "https://github.com/anujasBL/workbench-for-azure-devops#readme",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "azure devops",
+    "pull request",
+    "pipelines",
+    "work items",
+    "boards",
+    "releases",
+    "sprint",
+    "notifications"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:.git"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Workbench for Azure DevOps reads git remotes and checks out branches, which requires a trusted workspace."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Workbench for Azure DevOps",
+      "properties": {
+        "adoWorkbench.authMethod": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "microsoft",
+            "pat"
+          ],
+          "enumDescriptions": [
+            "Use the Microsoft account session if one exists, otherwise a stored personal access token.",
+            "Always use VS Code's built-in Microsoft authentication (Microsoft Entra ID).",
+            "Always use the personal access token stored for the organization."
+          ],
+          "default": "auto",
+          "description": "How Workbench for Azure DevOps signs in to Azure DevOps."
+        },
+        "adoWorkbench.tenant": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Optional Microsoft Entra tenant ID or domain to sign in to. Leave empty to use your home tenant. Set this if your Azure DevOps organization is backed by a tenant where you are a guest."
+        },
+        "adoWorkbench.remoteName": {
+          "type": "string",
+          "default": "origin",
+          "description": "Preferred git remote to read the Azure DevOps organization, project and repository from. Other remotes are tried if this one is not an Azure DevOps remote."
+        },
+        "adoWorkbench.pipelines.pollIntervalSeconds": {
+          "type": "number",
+          "default": 15,
+          "minimum": 5,
+          "description": "How often to refresh the pipelines view and status bar while a run for the current branch is in progress."
+        },
+        "adoWorkbench.pipelines.idlePollIntervalSeconds": {
+          "type": "number",
+          "default": 120,
+          "minimum": 30,
+          "description": "How often to refresh the pipelines view and status bar when no run for the current branch is in progress."
+        },
+        "adoWorkbench.workItems.excludedStates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "Closed",
+            "Done",
+            "Removed",
+            "Completed",
+            "Cut"
+          ],
+          "description": "Work item states hidden from the 'Assigned to me' list."
+        },
+        "adoWorkbench.workItems.branchNameTemplate": {
+          "type": "string",
+          "default": "feature/${id}-${title}",
+          "markdownDescription": "Template for branches created from a work item. Variables: `${id}`, `${title}` (slugified), `${type}` (slugified)."
+        },
+        "adoWorkbench.notifications.pipelineRuns": {
+          "type": "string",
+          "enum": [
+            "all",
+            "failedOnly",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Notify when any pipeline run you started (or triggered by pushing) finishes.",
+            "Notify only when one of your runs fails or partially succeeds.",
+            "No notifications for pipeline runs."
+          ],
+          "default": "all",
+          "description": "Notifications for pipeline runs requested by you in this repository."
+        },
+        "adoWorkbench.notifications.reviewRequests": {
+          "type": "boolean",
+          "default": true,
+          "description": "Notify when a pull request in this repository starts waiting for your review."
+        },
+        "adoWorkbench.notifications.votes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Notify when someone votes on one of your pull requests."
+        },
+        "adoWorkbench.notifications.releaseApprovals": {
+          "type": "boolean",
+          "default": true,
+          "description": "Notify when a classic release approval starts waiting for you."
+        },
+        "adoWorkbench.notifications.pollIntervalSeconds": {
+          "type": "number",
+          "default": 60,
+          "minimum": 30,
+          "description": "How often to check for notifications and view badges while VS Code is focused. Nothing is checked while it is in the background."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "adoWorkbench.status.succeeded",
+        "description": "Succeeded runs and stages, approvals and completed items.",
+        "defaults": {
+          "dark": "#5FB672",
+          "light": "#107C10",
+          "highContrast": "#89D185",
+          "highContrastLight": "#0F6B0F"
+        }
+      },
+      {
+        "id": "adoWorkbench.status.failed",
+        "description": "Failed runs and stages, rejected votes and merge conflicts.",
+        "defaults": {
+          "dark": "#E5615D",
+          "light": "#CD4A45",
+          "highContrast": "#F48771",
+          "highContrastLight": "#B5200D"
+        }
+      },
+      {
+        "id": "adoWorkbench.status.warning",
+        "description": "Partially succeeded runs and \"waiting for author\" votes.",
+        "defaults": {
+          "dark": "#F8A800",
+          "light": "#C76E00",
+          "highContrast": "#FFC864",
+          "highContrastLight": "#8F5200"
+        }
+      },
+      {
+        "id": "adoWorkbench.status.running",
+        "description": "Running runs, deploying stages and active pull requests.",
+        "defaults": {
+          "dark": "#3899EC",
+          "light": "#0078D4",
+          "highContrast": "#3794FF",
+          "highContrastLight": "#0F4A85"
+        }
+      },
+      {
+        "id": "adoWorkbench.status.neutral",
+        "description": "Canceled, skipped, queued, draft and abandoned items.",
+        "defaults": {
+          "dark": "#9D9D9D",
+          "light": "#8A8886",
+          "highContrast": "#C0C0C0",
+          "highContrastLight": "#5E5E5E"
+        }
+      },
+      {
+        "id": "adoWorkbench.status.attention",
+        "description": "Items waiting for you, such as release approvals.",
+        "defaults": {
+          "dark": "#B48EE0",
+          "light": "#8661C5",
+          "highContrast": "#C9A6FF",
+          "highContrastLight": "#5C2E91"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.epic",
+        "description": "Epic work items.",
+        "defaults": {
+          "dark": "#FF8C1A",
+          "light": "#E06C00",
+          "highContrast": "#FF8C1A",
+          "highContrastLight": "#E06C00"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.feature",
+        "description": "Feature work items.",
+        "defaults": {
+          "dark": "#A66BC7",
+          "light": "#773B93",
+          "highContrast": "#A66BC7",
+          "highContrastLight": "#773B93"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.story",
+        "description": "User Story, Product Backlog Item and Requirement work items.",
+        "defaults": {
+          "dark": "#1AB3E6",
+          "light": "#009CCC",
+          "highContrast": "#1AB3E6",
+          "highContrastLight": "#009CCC"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.bug",
+        "description": "Bug work items.",
+        "defaults": {
+          "dark": "#E05169",
+          "light": "#CC293D",
+          "highContrast": "#E05169",
+          "highContrastLight": "#CC293D"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.task",
+        "description": "Task work items.",
+        "defaults": {
+          "dark": "#F2CB1D",
+          "light": "#A88700",
+          "highContrast": "#F2CB1D",
+          "highContrastLight": "#A88700"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.issue",
+        "description": "Issue and Impediment work items.",
+        "defaults": {
+          "dark": "#D84FC4",
+          "light": "#B4009E",
+          "highContrast": "#D84FC4",
+          "highContrastLight": "#B4009E"
+        }
+      },
+      {
+        "id": "adoWorkbench.workItem.test",
+        "description": "Test Case, Test Plan and Test Suite work items.",
+        "defaults": {
+          "dark": "#2AA7AE",
+          "light": "#00676E",
+          "highContrast": "#2AA7AE",
+          "highContrastLight": "#00676E"
+        }
+      },
+      {
+        "id": "adoWorkbench.state.proposed",
+        "description": "Work item states in the Proposed category, such as New and To Do.",
+        "defaults": {
+          "dark": "#B2B2B2",
+          "light": "#8A8886",
+          "highContrast": "#B2B2B2",
+          "highContrastLight": "#8A8886"
+        }
+      },
+      {
+        "id": "adoWorkbench.state.inProgress",
+        "description": "Work item states in the In Progress category, such as Active and Committed.",
+        "defaults": {
+          "dark": "#3899EC",
+          "light": "#007ACC",
+          "highContrast": "#3899EC",
+          "highContrastLight": "#007ACC"
+        }
+      },
+      {
+        "id": "adoWorkbench.state.resolved",
+        "description": "Work item states in the Resolved category.",
+        "defaults": {
+          "dark": "#FF9D00",
+          "light": "#C76E00",
+          "highContrast": "#FF9D00",
+          "highContrastLight": "#C76E00"
+        }
+      },
+      {
+        "id": "adoWorkbench.state.completed",
+        "description": "Work item states in the Completed category, such as Closed and Done.",
+        "defaults": {
+          "dark": "#5FB672",
+          "light": "#339933",
+          "highContrast": "#5FB672",
+          "highContrastLight": "#339933"
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "adoWorkbench",
+          "title": "Azure DevOps",
+          "icon": "media/ado.svg"
+        }
+      ]
+    },
+    "views": {
+      "adoWorkbench": [
+        {
+          "id": "adoWorkbench.pullRequests",
+          "name": "Pull Requests"
+        },
+        {
+          "id": "adoWorkbench.pipelines",
+          "name": "Pipelines"
+        },
+        {
+          "id": "adoWorkbench.releases",
+          "name": "Releases"
+        },
+        {
+          "id": "adoWorkbench.workItems",
+          "name": "Work Items"
+        },
+        {
+          "id": "adoWorkbench.sprint",
+          "name": "Sprint"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "adoWorkbench.pullRequests",
+        "contents": "Open a folder whose git remote points at Azure DevOps (dev.azure.com or visualstudio.com) to see its pull requests.",
+        "when": "adoWorkbench.state == noRepo"
+      },
+      {
+        "view": "adoWorkbench.pullRequests",
+        "contents": "Sign in to Azure DevOps to see pull requests for this repository.\n[Sign In](command:adoWorkbench.signIn)",
+        "when": "adoWorkbench.state == signedOut"
+      },
+      {
+        "view": "adoWorkbench.pullRequests",
+        "contents": "Could not connect to Azure DevOps.\n[Retry](command:adoWorkbench.refreshConnection)\n[Show Output](command:adoWorkbench.showLog)",
+        "when": "adoWorkbench.state == error"
+      },
+      {
+        "view": "adoWorkbench.pullRequests",
+        "contents": "Connecting to Azure DevOps…",
+        "when": "adoWorkbench.state == loading"
+      },
+      {
+        "view": "adoWorkbench.pipelines",
+        "contents": "Open a folder whose git remote points at Azure DevOps to see its pipeline runs.",
+        "when": "adoWorkbench.state == noRepo"
+      },
+      {
+        "view": "adoWorkbench.pipelines",
+        "contents": "Sign in to Azure DevOps to see pipeline runs.\n[Sign In](command:adoWorkbench.signIn)",
+        "when": "adoWorkbench.state == signedOut"
+      },
+      {
+        "view": "adoWorkbench.workItems",
+        "contents": "Open a folder whose git remote points at Azure DevOps to see its work items.",
+        "when": "adoWorkbench.state == noRepo"
+      },
+      {
+        "view": "adoWorkbench.workItems",
+        "contents": "Sign in to Azure DevOps to see your work items.\n[Sign In](command:adoWorkbench.signIn)",
+        "when": "adoWorkbench.state == signedOut"
+      },
+      {
+        "view": "adoWorkbench.releases",
+        "contents": "Open a folder whose git remote points at Azure DevOps to see its classic release pipelines.",
+        "when": "adoWorkbench.state == noRepo"
+      },
+      {
+        "view": "adoWorkbench.releases",
+        "contents": "Sign in to Azure DevOps to see release pipelines and approvals.\n[Sign In](command:adoWorkbench.signIn)",
+        "when": "adoWorkbench.state == signedOut"
+      },
+      {
+        "view": "adoWorkbench.sprint",
+        "contents": "Open a folder whose git remote points at Azure DevOps to see your team's current sprint.",
+        "when": "adoWorkbench.state == noRepo"
+      },
+      {
+        "view": "adoWorkbench.sprint",
+        "contents": "Sign in to Azure DevOps to see your team's current sprint.\n[Sign In](command:adoWorkbench.signIn)",
+        "when": "adoWorkbench.state == signedOut"
+      }
+    ],
+    "commands": [
+      {
+        "command": "adoWorkbench.signIn",
+        "title": "Sign In",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.signOut",
+        "title": "Sign Out",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.setPat",
+        "title": "Set Personal Access Token",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.showConnection",
+        "title": "Show Connection",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.selectRepository",
+        "title": "Select Repository",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.showLog",
+        "title": "Show Output",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.refreshConnection",
+        "title": "Reconnect",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.pr.refresh",
+        "title": "Refresh Pull Requests",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.pr.open",
+        "title": "Open Pull Request",
+        "category": "Azure DevOps",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "adoWorkbench.pr.openDiff",
+        "title": "Open Pull Request Diff",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.pr.vote",
+        "title": "Vote on Pull Request…",
+        "category": "Azure DevOps",
+        "icon": "$(thumbsup)"
+      },
+      {
+        "command": "adoWorkbench.pr.checkout",
+        "title": "Check Out Pull Request",
+        "category": "Azure DevOps",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "adoWorkbench.pr.complete",
+        "title": "Complete Pull Request…",
+        "category": "Azure DevOps",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "adoWorkbench.pr.openInBrowser",
+        "title": "Open Pull Request in Browser",
+        "category": "Azure DevOps",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "adoWorkbench.pr.createThread",
+        "title": "Add Comment",
+        "category": "Azure DevOps",
+        "enablement": "!commentIsEmpty"
+      },
+      {
+        "command": "adoWorkbench.pr.reply",
+        "title": "Reply",
+        "category": "Azure DevOps",
+        "enablement": "!commentIsEmpty"
+      },
+      {
+        "command": "adoWorkbench.pr.resolveThread",
+        "title": "Resolve",
+        "category": "Azure DevOps",
+        "icon": "$(check)"
+      },
+      {
+        "command": "adoWorkbench.pr.reactivateThread",
+        "title": "Reactivate",
+        "category": "Azure DevOps",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.refresh",
+        "title": "Refresh Pipeline Runs",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.queue",
+        "title": "Run Pipeline…",
+        "category": "Azure DevOps",
+        "icon": "$(play)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.runAgain",
+        "title": "Run Again",
+        "category": "Azure DevOps",
+        "icon": "$(play)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.retry",
+        "title": "Re-run Failed Jobs",
+        "category": "Azure DevOps",
+        "icon": "$(debug-rerun)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.cancel",
+        "title": "Cancel Run",
+        "category": "Azure DevOps",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.openInBrowser",
+        "title": "Open Run in Browser",
+        "category": "Azure DevOps",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.openLog",
+        "title": "Open Log",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.pipelines.openLogFromTree",
+        "title": "Open Log",
+        "category": "Azure DevOps",
+        "icon": "$(output)"
+      },
+      {
+        "command": "adoWorkbench.pipelines.openIssue",
+        "title": "Go to Problem",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.pipelines.openLocation",
+        "title": "Open Location from Log",
+        "category": "Azure DevOps"
+      },
+      {
+        "command": "adoWorkbench.workItems.refresh",
+        "title": "Refresh Work Items",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.workItems.open",
+        "title": "Open Work Item…",
+        "category": "Azure DevOps",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "adoWorkbench.workItems.changeState",
+        "title": "Change Work Item State…",
+        "category": "Azure DevOps",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "adoWorkbench.workItems.addComment",
+        "title": "Comment on Work Item…",
+        "category": "Azure DevOps",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "adoWorkbench.workItems.createBranch",
+        "title": "Create Branch from Work Item…",
+        "category": "Azure DevOps",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "adoWorkbench.workItems.linkCommit",
+        "title": "Link Work Item to Commit…",
+        "category": "Azure DevOps",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "adoWorkbench.workItems.linkPullRequest",
+        "title": "Link Work Item to Pull Request…",
+        "category": "Azure DevOps",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "adoWorkbench.workItems.openInBrowser",
+        "title": "Open Work Item in Browser",
+        "category": "Azure DevOps",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "adoWorkbench.releases.refresh",
+        "title": "Refresh Releases",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.releases.create",
+        "title": "Create Release…",
+        "category": "Azure DevOps",
+        "icon": "$(add)"
+      },
+      {
+        "command": "adoWorkbench.releases.deploy",
+        "title": "Deploy Stage…",
+        "category": "Azure DevOps",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "adoWorkbench.releases.cancel",
+        "title": "Cancel Deployment",
+        "category": "Azure DevOps",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "adoWorkbench.releases.approve",
+        "title": "Approve…",
+        "category": "Azure DevOps",
+        "icon": "$(check)"
+      },
+      {
+        "command": "adoWorkbench.releases.reject",
+        "title": "Reject…",
+        "category": "Azure DevOps",
+        "icon": "$(close)"
+      },
+      {
+        "command": "adoWorkbench.releases.openInBrowser",
+        "title": "Open Release in Browser",
+        "category": "Azure DevOps",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "adoWorkbench.pr.create",
+        "title": "Create Pull Request…",
+        "category": "Azure DevOps",
+        "icon": "$(git-pull-request-create)"
+      },
+      {
+        "command": "adoWorkbench.workItems.assignToMe",
+        "title": "Assign Work Item to Me",
+        "category": "Azure DevOps",
+        "icon": "$(account)"
+      },
+      {
+        "command": "adoWorkbench.workItems.setRemainingWork",
+        "title": "Set Remaining Work…",
+        "category": "Azure DevOps",
+        "icon": "$(clock)"
+      },
+      {
+        "command": "adoWorkbench.workItems.setPriority",
+        "title": "Set Work Item Priority…",
+        "category": "Azure DevOps",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "adoWorkbench.sprint.refresh",
+        "title": "Refresh Sprint",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.sprint.selectTeam",
+        "title": "Select Sprint Team…",
+        "category": "Azure DevOps",
+        "icon": "$(organization)"
+      },
+      {
+        "command": "adoWorkbench.sprint.showMine",
+        "title": "Show Only My Sprint Items",
+        "category": "Azure DevOps",
+        "icon": "$(account)"
+      },
+      {
+        "command": "adoWorkbench.sprint.showAll",
+        "title": "Show All Sprint Items",
+        "category": "Azure DevOps",
+        "icon": "$(people)"
+      },
+      {
+        "command": "adoWorkbench.sprint.openInBrowser",
+        "title": "Open Sprint in Browser",
+        "category": "Azure DevOps",
+        "icon": "$(link-external)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "adoWorkbench.pr.refresh",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pr.open",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pr.vote",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pr.checkout",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pr.complete",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pr.openInBrowser",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pr.openDiff",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pr.createThread",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pr.reply",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pr.resolveThread",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pr.reactivateThread",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.refresh",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pipelines.queue",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.pipelines.runAgain",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.retry",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.cancel",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openLog",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openLogFromTree",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openIssue",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openLocation",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.workItems.refresh",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.open",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.changeState",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.addComment",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.createBranch",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkCommit",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkPullRequest",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.openInBrowser",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.releases.refresh",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.releases.create",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.releases.approve",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.releases.reject",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.releases.deploy",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.releases.cancel",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "adoWorkbench.pr.create",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.assignToMe",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.setRemainingWork",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.setPriority",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.sprint.refresh",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.sprint.selectTeam",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.sprint.openInBrowser",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.sprint.showMine",
+          "when": "adoWorkbench.state == ready && !adoWorkbench.sprint.onlyMine"
+        },
+        {
+          "command": "adoWorkbench.sprint.showAll",
+          "when": "adoWorkbench.state == ready && adoWorkbench.sprint.onlyMine"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "adoWorkbench.pr.refresh",
+          "when": "view == adoWorkbench.pullRequests && adoWorkbench.state == ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.pipelines.queue",
+          "when": "view == adoWorkbench.pipelines && adoWorkbench.state == ready",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.pipelines.refresh",
+          "when": "view == adoWorkbench.pipelines && adoWorkbench.state == ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.open",
+          "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.refresh",
+          "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.releases.create",
+          "when": "view == adoWorkbench.releases && adoWorkbench.state == ready",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.releases.refresh",
+          "when": "view == adoWorkbench.releases && adoWorkbench.state == ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.pr.create",
+          "when": "view == adoWorkbench.pullRequests && adoWorkbench.state == ready",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.sprint.showMine",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && !adoWorkbench.sprint.onlyMine",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.sprint.showAll",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && adoWorkbench.sprint.onlyMine",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.sprint.selectTeam",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.sprint.refresh",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
+          "group": "navigation@3"
+        },
+        {
+          "command": "adoWorkbench.sprint.openInBrowser",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
+          "group": "1_open@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "adoWorkbench.pr.checkout",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.pr.openInBrowser",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.pr.open",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "adoWorkbench.pr.openInBrowser",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "adoWorkbench.pr.vote",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "2_review@1"
+        },
+        {
+          "command": "adoWorkbench.pr.checkout",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "2_review@2"
+        },
+        {
+          "command": "adoWorkbench.pr.complete",
+          "when": "view == adoWorkbench.pullRequests && viewItem =~ /^pullRequest/",
+          "group": "3_complete@1"
+        },
+        {
+          "command": "adoWorkbench.pipelines.retry",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipelineRun:(failed|partial|canceled)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.pipelines.cancel",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipelineRun:(running|queued)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openInBrowser",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipelineRun:/",
+          "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.pipelines.retry",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipelineRun:(failed|partial|canceled)$/",
+          "group": "1_run@1"
+        },
+        {
+          "command": "adoWorkbench.pipelines.runAgain",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipelineRun:/",
+          "group": "1_run@2"
+        },
+        {
+          "command": "adoWorkbench.pipelines.cancel",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipelineRun:(running|queued)$/",
+          "group": "1_run@3"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openInBrowser",
+          "when": "view == adoWorkbench.pipelines && viewItem =~ /^pipeline(Run|Record)/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.pipelines.openLogFromTree",
+          "when": "view == adoWorkbench.pipelines && viewItem == pipelineRecord:log",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.changeState",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.createBranch",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.open",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "1_open@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.openInBrowser",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "1_open@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.changeState",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.addComment",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.createBranch",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "3_git@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkCommit",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "3_git@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkPullRequest",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "3_git@3"
+        },
+        {
+          "command": "adoWorkbench.releases.create",
+          "when": "view == adoWorkbench.releases && viewItem == releaseDefinition",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.releases.create",
+          "when": "view == adoWorkbench.releases && viewItem == releaseDefinition",
+          "group": "1_release@1"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "view == adoWorkbench.releases && viewItem == releaseDefinition",
+          "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "view == adoWorkbench.releases && viewItem == release",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "view == adoWorkbench.releases && viewItem == release",
+          "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.releases.approve",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*approve;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.releases.reject",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*approve;/",
+          "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.releases.deploy",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*deploy;/",
+          "group": "inline@3"
+        },
+        {
+          "command": "adoWorkbench.releases.cancel",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*cancel;/",
+          "group": "inline@3"
+        },
+        {
+          "command": "adoWorkbench.releases.approve",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*approve;/",
+          "group": "1_release@1"
+        },
+        {
+          "command": "adoWorkbench.releases.reject",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*approve;/",
+          "group": "1_release@2"
+        },
+        {
+          "command": "adoWorkbench.releases.deploy",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*deploy;/",
+          "group": "1_release@3"
+        },
+        {
+          "command": "adoWorkbench.releases.cancel",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;.*cancel;/",
+          "group": "1_release@4"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^releaseStage;/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.releases.approve",
+          "when": "view == adoWorkbench.releases && viewItem == releaseApproval",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.releases.reject",
+          "when": "view == adoWorkbench.releases && viewItem == releaseApproval",
+          "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.releases.approve",
+          "when": "view == adoWorkbench.releases && viewItem == releaseApproval",
+          "group": "1_release@1"
+        },
+        {
+          "command": "adoWorkbench.releases.reject",
+          "when": "view == adoWorkbench.releases && viewItem == releaseApproval",
+          "group": "1_release@2"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "view == adoWorkbench.releases && viewItem == releaseApproval",
+          "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.releases.openInBrowser",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^(releaseApprovalDone|releaseDeployment)$/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.assignToMe",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@3"
+        },
+        {
+          "command": "adoWorkbench.workItems.setRemainingWork",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@4"
+        },
+        {
+          "command": "adoWorkbench.workItems.setPriority",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@5"
+        },
+        {
+          "command": "adoWorkbench.workItems.changeState",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.assignToMe",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.open",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "1_open@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.openInBrowser",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "1_open@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.changeState",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.assignToMe",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.setRemainingWork",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "2_edit@3"
+        },
+        {
+          "command": "adoWorkbench.workItems.setPriority",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "2_edit@4"
+        },
+        {
+          "command": "adoWorkbench.workItems.addComment",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "2_edit@5"
+        },
+        {
+          "command": "adoWorkbench.workItems.createBranch",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "3_git@1"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "adoWorkbench.pr.createThread",
+          "when": "commentController == adoWorkbench.pr && commentThreadIsEmpty",
+          "group": "inline"
+        },
+        {
+          "command": "adoWorkbench.pr.reply",
+          "when": "commentController == adoWorkbench.pr && !commentThreadIsEmpty",
+          "group": "inline"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "adoWorkbench.pr.resolveThread",
+          "when": "commentController == adoWorkbench.pr && commentThread == adoThread:active",
+          "group": "inline"
+        },
+        {
+          "command": "adoWorkbench.pr.reactivateThread",
+          "when": "commentController == adoWorkbench.pr && commentThread == adoThread:resolved",
+          "group": "inline"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "adoWorkbench.pr.create",
+          "when": "scmProvider == git && adoWorkbench.state == ready",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc -p . --noEmit",
+    "compile-tests": "tsc -p tsconfig.test.json",
+    "test": "npm run compile-tests && mocha \"out/test/unit/**/*.test.js\"",
+    "test:smoke": "tsc -p tsconfig.integration.json && node esbuild.mjs && node out/test/integration/runTest.js",
+    "package": "npm run typecheck && npm test && node esbuild.mjs --production && vsce package --no-dependencies -o ado-workbench.vsix",
+    "vscode:prepublish": "node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.0",
+    "@types/sanitize-html": "^2.16.2",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "mocha": "^11.1.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.18.2"
+  }
+}

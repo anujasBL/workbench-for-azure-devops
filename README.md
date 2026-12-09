@@ -1,0 +1,339 @@
+# Workbench for Azure DevOps
+
+Create and review pull requests, see what blocks them, watch pipelines, run classic releases, work your sprint and get notified, for **Azure DevOps Services** (dev.azure.com) without leaving VS Code.
+
+The extension reads the git remote of the folder you have open, works out the organization, project and repository, and signs you in with your Microsoft account. You don't need to configure anything for a repository hosted on dev.azure.com or visualstudio.com.
+
+- [Install](#install)
+- [Sign in](#sign-in)
+- [Pull requests](#pull-requests)
+- [Pipelines](#pipelines)
+- [Releases](#releases)
+- [Work items](#work-items)
+- [Sprint](#sprint)
+- [Notifications and badges](#notifications-and-badges)
+- [Settings](#settings)
+- [Privacy and security](#privacy-and-security)
+- [Limitations](#limitations)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+
+## Install
+
+1. In VS Code, open the Extensions view, click **…** at the top of the view, and choose **Install from VSIX…**. Pick `ado-workbench.vsix`.
+
+   From a terminal: `code --install-extension ado-workbench.vsix`
+2. Open a folder whose git remote points at Azure DevOps.
+3. Click the **Azure DevOps** icon in the activity bar.
+
+The extension requires VS Code 1.90 or later. It works on Windows, macOS and Linux, and it needs the built-in Git extension to be enabled. It is turned off in untrusted workspaces, because it reads git remotes and checks out branches.
+
+### Supported remotes
+
+All of these are detected:
+
+| Form | Example |
+| --- | --- |
+| HTTPS | `https://dev.azure.com/{org}/{project}/_git/{repo}` |
+| HTTPS with user | `https://{user}@dev.azure.com/{org}/{project}/_git/{repo}` |
+| Older HTTPS | `https://{org}.visualstudio.com/[DefaultCollection/]{project}/_git/{repo}` |
+| Project-less (repo named like the project) | `https://dev.azure.com/{org}/_git/{repo}` |
+| SSH | `git@ssh.dev.azure.com:v3/{org}/{project}/{repo}` |
+| Older SSH | `{org}@vs-ssh.visualstudio.com:v3/{org}/{project}/{repo}` |
+
+The `origin` remote is used first, and you can change that with `adoWorkbench.remoteName`. If the workspace contains several Azure DevOps repositories, run **Azure DevOps: Select Repository** to choose one.
+
+## Sign in
+
+Run **Azure DevOps: Sign In**, or click **Sign In** in any of the views. You can sign in two ways.
+
+### Microsoft account (recommended)
+
+This uses VS Code's built-in Microsoft authentication, which you can manage from the **Accounts** menu. The extension requests a Microsoft Entra ID token for Azure DevOps (resource `499b84ac-1321-427f-aa17-267ca6975798`). The token can do anything your account can do in Azure DevOps.
+
+- It works with work and school accounts.
+- Entra sign-in does not support personal Microsoft accounts for Azure DevOps. If you use one, choose the personal access token option.
+- If your organization is backed by a tenant where you are a guest, set `adoWorkbench.tenant` to that tenant's ID or domain.
+
+### Personal access token
+
+Create an organization-scoped token at `https://dev.azure.com/{org}/_usersSettings/tokens` with these scopes:
+
+| Scope in the token UI | Scope name | Used for |
+| --- | --- | --- |
+| Code: Read & write | `vso.code_write` | Pull requests, file contents, votes, completing pull requests |
+| Pull request threads: Read & write | `vso.threads_full` | Comment threads |
+| Build: Read & execute | `vso.build_execute` | Pipeline runs, logs, re-run and run |
+| Work Items: Read & write | `vso.work_write` | Work items, queries, state changes, comments, links |
+| Release: Read, write, execute & manage | `vso.release_manage` | Classic releases: create releases, deploy and cancel stages, approve and reject. *Manage* is the only Release scope that allows approving; if you don't approve releases, `vso.release_execute` (Read, write & execute) is enough for everything else. |
+| Project and Team: Read | `vso.project` | Your teams, for the **Sprint** view and the reviewer list when creating a pull request |
+| User Profile: Read | `vso.profile` | Identifying you (for "Created by me" and votes) |
+
+Paste the token when you're prompted, or run **Azure DevOps: Set Personal Access Token**. It is stored in VS Code SecretStorage (your operating system's credential store) and kept separately for each organization.
+
+Run **Azure DevOps: Sign Out** to forget a token. Your Microsoft account stays signed in to VS Code; you can manage it from the Accounts menu.
+
+The status bar shows the connected project. Click it to see who you are signed in as, switch repositories, reconnect, or open the output log.
+
+## Pull requests
+
+The **Pull Requests** view has three groups for the current repository:
+
+- **Created by me**
+- **Waiting for my review**: pull requests where you are a reviewer.
+- **All active**
+
+**Create Pull Request…** (the button in the view title, the Source Control title bar, or the Command Palette) opens a pull request from your current branch:
+
+1. If the branch isn't on the remote yet, or has unpushed commits, you're offered to push first.
+2. Pick the target branch. The default branch is listed first. Branches that already have an open pull request from yours are marked, and picking one opens that pull request instead.
+3. The title is suggested from your only commit, or from the branch name (`feature/123-add-login` becomes "Add login"). For the description you can list the branch's commits, type one line, or leave it empty.
+4. Link work items. Items mentioned in the branch name (`feature/123-…`) or commit messages (`#123`, `AB#123`) are ticked; items assigned to you are listed too.
+5. Add reviewers from your teams (optional). Required reviewers from branch policies are added by Azure DevOps.
+6. Choose draft, auto-complete (with delete-branch and complete-work-items options), and whether to open the new pull request.
+7. Confirm. Nothing is created until you do.
+
+**Overview.** Click a pull request to open its overview, which shows:
+
+- the title, status and branches
+- **Checks**: why it can or cannot complete. Each branch policy is listed (build validation, minimum reviewers, required reviewers, comment resolution, work item linking, status checks) with its result and whether it is required, plus other blockers such as draft status, merge conflicts and required reviewers who haven't approved. Builds link to their run. The header shows a summary such as "2 of 3 required checks passed" or "Ready to complete".
+- the description, rendered as Markdown
+- reviewers and their votes
+- linked work items (click one to open it)
+- changed files with a count of open comments for each
+- general (not file-specific) discussion, where you can reply, resolve and reactivate threads, and add new comments
+
+**Diffs.** Expand a pull request in the tree and click a file, or click a file in the overview. The diff compares the merge base with the latest iteration, the same way the "Files" tab does on the web.
+
+**Inline comments.** File comment threads appear in the diff, using VS Code's comment UI.
+- Hover over a line and click **+** to start a thread. Threads work on both sides of the diff.
+- Use **Reply** to answer a thread.
+- **Resolve** marks a thread as fixed, and **Reactivate** reopens it.
+- Threads also appear in the **Comments** panel.
+
+**Actions** are available from the overview toolbar, the context menu, or the Command Palette:
+
+- **Vote**: Approve, Approve with suggestions, Wait for author, Reject, or Reset vote.
+- **Check Out**: fetches the source branch and checks it out. If you don't have a local branch for it, a tracking branch is created. An existing local branch is fast-forwarded only when that is safe. Branches from forks are not supported yet.
+- **Complete…**: complete now, or set auto-complete. If something blocks completion, auto-complete is offered first and the first reason is shown. Choose the merge type (merge, squash, rebase or semi-linear), whether to delete the source branch, and whether to complete linked work items. You can also edit the merge commit message. The extension asks you to confirm before completing.
+- **Open in Browser**
+
+## Pipelines
+
+The **Pipelines** view shows the 20 most recent runs of pipelines that build this repository, for the **current branch**. The view title shows the branch, and the list follows you when you switch branches.
+
+- **Status bar**: shows the latest run for the current branch. It turns red when that run has failed. Click it to open the view.
+- **Run tree**: expand a run to see its stages, jobs and steps, with status and duration. Failed and running nodes expand automatically.
+- **Logs**: click a step to open its log in an editor, with timestamps removed. File references in the log are clickable, including:
+  - `src/app.ts(12,5)`, as printed by MSBuild and tsc
+  - `src/app.ts:12:5`, as printed by eslint, gcc, Go and Node stack traces
+  - Python tracebacks
+
+  Paths from build agents (such as `D:\a\1\s\…`, `/home/vsts/work/1/s/…` and self-hosted `_work` folders) are mapped back to your local repository.
+- **Errors**: the errors and warnings of a failing step are listed under it. Click one to jump to the file and line it reports. If it reports no location, the matching line of the log opens instead.
+- **Re-run Failed Jobs**: re-runs the failed jobs of a completed multi-stage YAML run.
+- **Run Again**: queues a new run of the same pipeline on the same branch.
+- **Cancel Run**: cancels a running run, after you confirm.
+- **Run Pipeline…** (▶ in the view title): pick a pipeline and a branch, then queue a run.
+- **Open in Browser**: opens a run, or a specific job or step.
+
+The view refreshes every 15 seconds while a run is in progress and every 2 minutes otherwise. It stops polling while the VS Code window is in the background. Logs of steps that are still running reload when you click Refresh.
+
+## Releases
+
+The **Releases** view shows the project's **classic release pipelines** (the *Pipelines → Releases* page on the web). It doesn't show YAML pipelines; those appear in the **Pipelines** view.
+
+```
+🔔 Needs my approval                          2 waiting
+   ⇥ Production: pre-deployment approval      Web › Release-42 · 2h ago     ✓ ✗
+   ⇤ QA: post-deployment approval             API › Release-17 · 1d ago     ✓ ✗
+🚀 Release pipelines
+   🚀 Web                                                                   +
+      ⏸ Release-42                            ✓ Dev  ›  ✓ QA  ›  ⏸ Production
+         ✓ Dev                                Succeeded · 3h ago            🚀
+         ✓ QA                                 Succeeded · 2h ago            🚀
+         ⏸ Production                         Pre-deployment approval pending ✓ ✗
+            ⇥ Pre-deployment approval         Pending · Bob Fernando · you can approve
+            ○ Deployment                      Not deployed
+            ⇤ Post-deployment approval        Pending · Release Managers
+```
+
+- **Needs my approval** lists every approval waiting for you, including approvals assigned to a group you are in. Each row starts with the stage and says whether it's a **pre-deployment** approval (before the stage deploys, ⇥ icon) or a **post-deployment** approval (after it has deployed, ⇤ icon). Approve or reject with the ✓ and ✗ buttons.
+- **Release pipelines** shows your release pipelines in their folders. Expand one to see its 10 most recent releases. Each release row shows all of its stages in order, with a symbol for each:
+  - ✓ succeeded
+  - ⟳ deploying
+  - ⏸ waiting for approval
+  - ✗ failed or rejected
+  - ◐ partially succeeded
+  - ⊘ canceled
+  - ○ not deployed
+- **Stages**: expand a release to see its stages. A stage that has approvals expands into three steps, in the order they happen: its **pre-deployment approvals**, the **deployment**, then its **post-deployment approvals**. Each approval shows its status (pending, approved, rejected, skipped), who it's assigned to or who acted, and *you can approve* when it's yours. Stages waiting for approval expand automatically.
+
+Hover over any row for details. Colors follow Azure DevOps: purple for waiting for approval, blue for deploying, green for succeeded, red for failed or rejected.
+
+**Create Release…** (+ on a release pipeline or in the view title):
+
+1. **Artifacts**: for each build artifact, pick the run to release, or keep the default version configured in the pipeline. Other artifact types (such as Git or GitHub) use their default version.
+2. **Stages**: every stage is listed with how it normally starts: *Starts automatically when the release is created*, *Starts after QA*, or *Manual only*. Tick the stages to deploy as soon as the release is created. Automatic stages start ticked.
+   - Untick an automatic stage to deploy it manually later.
+   - Tick a manual stage, or one that normally waits for another stage, to deploy it straight away.
+   - Stages with pre-deployment approvals still wait for their approvers.
+3. **Description** (optional), then confirm. The confirmation lists which stages deploy now and which wait.
+
+Other actions, from the buttons on each row, the context menu, or the Command Palette:
+
+- **Deploy Stage…** / **Redeploy** (🚀): starts a deployment of a stage that isn't currently deploying, after you confirm.
+- **Cancel Deployment** (■): cancels a stage that is deploying, queued or scheduled, after you confirm.
+- **Approve…** / **Reject…** (✓ / ✗): on an approval that's yours, or on a stage that is waiting for your approval. You can add a comment. Rejecting asks you to confirm.
+- **Open in Browser**: on any release, stage, approval or release pipeline.
+
+While the view is visible, it refreshes every 15 seconds if a deployment is running and every 2 minutes otherwise, using the same settings as the Pipelines view. It doesn't poll while the view is hidden or the window is in the background.
+
+## Work items
+
+The **Work Items** view shows:
+
+- **Assigned to me**: your items in this project, most recently changed first. States listed in `adoWorkbench.workItems.excludedStates` are hidden.
+- **My Queries** and **Shared Queries**: your saved queries, with folders. Expand a query to run it. Flat, tree and one-hop queries are all supported, up to 200 results.
+
+Click an item to open it. The item view shows its fields, description, repro steps and acceptance criteria, a summary of its links, and its discussion.
+
+From the item view, the tree's context menu, or the Command Palette you can:
+
+- **Change state**: lists the states defined for the item's type. The change is rejected if someone else updated the item since you loaded it.
+- **Comment**: add a comment, using the box in the item view or a prompt.
+- **Create Branch**: the name is suggested from `adoWorkbench.workItems.branchNameTemplate` (for example `feature/42-add-login-page`), and you can edit it. You choose whether to branch from the latest default branch or your current branch, and the new branch is checked out. You can then push it and link it to the work item.
+- **Link Commit**: pick one of the last 30 commits on your current branch. The link resolves in Azure DevOps once the commit has been pushed.
+- **Link Pull Request**: pick an active pull request in this repository.
+- **Open in Browser**
+
+## Sprint
+
+The **Sprint** view shows your team's current iteration, grouped like a taskboard: **To do**, **In progress**, **Resolved** and **Done** (collapsed). Each group shows its item count and remaining hours. Each item shows its state, who it's assigned to and its remaining work; hover for its parent and priority.
+
+The line above the list shows the team, the sprint dates, working days left, how many items are done and the total remaining work.
+
+- **Show only my items / Show all items** (the person icon in the view title).
+- **Select Team…**: by default the view uses your team, or the project's default team if you are in several. You can pick any team in the project.
+- On an item: **Change State**, **Assign to Me**, **Set Remaining Work…**, **Set Priority…**, **Comment**, **Create Branch**, **Open**, **Open in Browser**. Edits are rejected if someone else changed the item since it was loaded. **Assign to Me**, **Set Remaining Work…** and **Set Priority…** are also on items in the Work Items view.
+- **Open Sprint in Browser** (in the view's **…** menu) opens the taskboard.
+
+Drag-and-drop between columns is out of scope; use **Change State**.
+
+## Notifications and badges
+
+While VS Code is focused, the extension checks every minute (every 15 seconds while one of your runs is in progress) and tells you when:
+
+- **a pipeline run you started, or triggered by pushing, finishes.** Failures are shown as errors, with **Open in Browser**.
+- **a pull request starts waiting for your review**, including a draft that was published.
+- **someone votes on one of your pull requests.**
+- **a release approval starts waiting for you**, with **Approve…**.
+
+Nothing is reported for what was already there when VS Code started. If more than three things of one kind happen at once, they are summarized in one message.
+
+The views show badges: the number of pull requests waiting for your review on **Pull Requests**, your runs in progress on **Pipelines**, and release approvals waiting for you on **Releases**.
+
+Nothing is checked while VS Code is in the background; the check runs as soon as you come back. Each kind of notification can be turned off in settings.
+
+## Settings
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `adoWorkbench.authMethod` | `auto` | `auto`, `microsoft` or `pat`. With `auto`, the extension uses the method you last chose, otherwise a Microsoft session, otherwise a stored token. |
+| `adoWorkbench.tenant` | (empty) | The Entra tenant to sign in to, if it isn't your home tenant. |
+| `adoWorkbench.remoteName` | `origin` | The preferred git remote. |
+| `adoWorkbench.pipelines.pollIntervalSeconds` | `15` | Polling interval while a pipeline run or release deployment is in progress. |
+| `adoWorkbench.pipelines.idlePollIntervalSeconds` | `120` | Polling interval otherwise. |
+| `adoWorkbench.workItems.excludedStates` | Closed, Done, Removed, Completed, Cut | States hidden from **Assigned to me**. |
+| `adoWorkbench.notifications.pipelineRuns` | `all` | `all`, `failedOnly` or `off`: notifications for your finished pipeline runs. |
+| `adoWorkbench.notifications.reviewRequests` | `true` | Notify when a pull request starts waiting for your review. |
+| `adoWorkbench.notifications.votes` | `true` | Notify when someone votes on your pull requests. |
+| `adoWorkbench.notifications.releaseApprovals` | `true` | Notify when a release approval starts waiting for you. |
+| `adoWorkbench.notifications.pollIntervalSeconds` | `60` | How often to check for notifications and badges while VS Code is focused (minimum 30). |
+| `adoWorkbench.workItems.branchNameTemplate` | `feature/${id}-${title}` | Branch name template. You can use `${id}`, `${title}` and `${type}`. |
+
+### Colors
+
+The views and panels use the Azure DevOps color scheme:
+- Status colors for runs, stages, votes and pull requests.
+- The default process colors for work item types (Bug, User Story, Task, Feature, Epic and others) and state categories (Proposed, In Progress, Resolved, Completed).
+
+Each color is a theme color you can change with `workbench.colorCustomizations`, for example:
+
+```json
+"workbench.colorCustomizations": {
+  "adoWorkbench.status.succeeded": "#2EA043",
+  "adoWorkbench.workItem.bug": "#FF5555"
+}
+```
+
+Type `adoWorkbench.` inside `workbench.colorCustomizations` in your settings to see the full list. Custom work item types and states use the neutral and In Progress colors.
+
+## Privacy and security
+
+- **No telemetry.** The extension sends nothing anywhere except to `dev.azure.com` and `vsrm.dev.azure.com` (Release Management), for your own organization.
+- **Tokens** are kept in memory or in VS Code SecretStorage, and never in settings or files. They are never written to the output channel. The log records only the method, path, query parameter *names* and status of each request. As a second safeguard, every log line is scrubbed for anything that looks like a credential.
+- **Webviews** (the pull request overview and the work item view) run under a strict Content Security Policy that allows only the extension's own script. HTML that comes from Azure DevOps, such as descriptions and comments, is sanitized before it is shown.
+- **Write actions only happen when you trigger them.** These are creating pull requests, setting auto-complete, voting, commenting, completing, re-running, queuing, creating releases, deploying, approving, changing state, assigning, setting remaining work or priority, and linking. Creating or completing a pull request, cancelling a run, creating a release, deploying or cancelling a stage, and rejecting an approval ask you to confirm first.
+- **Rate limits.** The client follows Azure DevOps rate-limit guidance. It honors `Retry-After` on any response, and retries throttled (429) and transient (5xx) responses with backoff.
+
+## Limitations
+
+The following are out of scope for this version:
+
+- Azure DevOps Server (on-premises)
+- TFVC
+- Test plans
+- Wikis
+- Board drag-and-drop
+- AI features
+
+Known gaps:
+
+- Creating a pull request: the description is one line or the commit list; edit longer Markdown in the browser. Reviewers are offered from your teams only. Auto-complete set at creation uses a regular merge (no fast-forward); change it with **Complete…**.
+- Policies: an expired or manual build validation can't be queued from VS Code yet; use **View build** or **Open in Browser**.
+- Checking out pull requests from forks.
+- Team reviewer groups: **Waiting for my review** lists only pull requests where you are a reviewer yourself.
+- Images in descriptions that are stored as Azure DevOps attachments don't display, because they need authentication.
+- Releases: approvals and stage gates on YAML pipeline environments aren't supported; only classic release pipelines are. Release logs, variables at release time and scheduled deployments aren't shown in VS Code yet; use **Open in Browser**.
+- **Re-run Failed Jobs** applies only to multi-stage YAML pipelines. For classic pipelines, use **Run Again**.
+
+## Troubleshooting
+
+- **Nothing shows up.** Run **Azure DevOps: Show Connection**. If it says *noRepo*, the folder's remotes aren't Azure DevOps URLs. Check with `git remote -v`.
+- **"Azure DevOps rejected your Microsoft sign-in".** Personal Microsoft accounts, and accounts outside the organization's tenant, can't use Entra sign-in. Set `adoWorkbench.tenant` or use a personal access token.
+- **403 / "missing a required scope".** Your token is missing one of the scopes listed in [Personal access token](#personal-access-token). If only the Releases view shows *No access*, the token is missing the Release scope. If the Sprint view shows *No access to teams or sprints*, or no reviewers are offered when creating a pull request, the token is missing **Project and Team: Read**.
+- **Checks say "Branch policies could not be loaded".** The policy API needs Code (read). The rest of the pull request still works.
+- **Details.** **Azure DevOps: Show Output** opens the extension's log. To see each request, set the log level to *Debug* (Command Palette: **Developer: Set Log Level…**).
+
+## Development
+
+```sh
+npm install
+npm run build        # bundle with esbuild into dist/
+npm run watch        # rebuild on change; press F5 to launch the Extension Development Host
+npm run typecheck
+npm test             # unit tests (remote parsing, API client, models, sanitizer)
+npm run test:smoke   # launches VS Code against a throwaway repo (downloads VS Code into .vscode-test/ on first run)
+npm run package      # typecheck + tests + production bundle + ado-workbench.vsix
+```
+
+Layout:
+
+| Path | Purpose |
+| --- | --- |
+| `src/api/` | The only module that talks to Azure DevOps: `http.ts` (auth header, retries, rate limits, paging, errors) and `client.ts` (typed endpoints) |
+| `src/auth/` | Microsoft sign-in and personal access tokens |
+| `src/remote/` | Git remote URL parsing |
+| `src/connection.ts` | Finds the repository, signs in, and exposes the client |
+| `src/pr/`, `src/pipelines/`, `src/releases/`, `src/workitems/`, `src/sprint/`, `src/notifications/` | The features |
+| `test/unit/` | Mocha unit tests, with no VS Code dependency |
+| `test/integration/` | Extension-host smoke test |
+
+To publish to the Marketplace, set `publisher` in `package.json` to your publisher ID.
+
+
+
+## License
+
+[MIT](LICENSE)
