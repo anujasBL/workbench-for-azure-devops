@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- **Search Work Items** by ID (`123`, `#123`, `AB#123` or a pasted link) or by words from the title, from the Work Items and Sprint view title bars or the Command Palette. Suggests your assigned items before you type.
+
 ## 0.5.1
 
 - **Azure DevOps–style icons** from Microsoft's Fluent UI System Icons: work item types as on Azure Boards (the clipboard with a check for Tasks, bug, book, trophy, crown and others, in their type colors), plus icons for pull requests, queries, releases, release pipelines and approvals. Each view also has an icon, shown when you move it to the panel or its own Activity Bar slot.

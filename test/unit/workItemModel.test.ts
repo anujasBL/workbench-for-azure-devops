@@ -9,14 +9,54 @@ import {
   hasArtifactLink,
   idsFromWiql,
   isValidBranchName,
+  orderSearchIds,
+  parseWorkItemSearch,
   pullRequestArtifactUrl,
   slugify,
   summarizeLinks,
   textToCommentHtml,
   workItemIcon,
+  workItemSearchWiql,
 } from '../../src/workitems/workItemModel';
 
 describe('workItemModel', () => {
+  describe('work item search', () => {
+    it('reads IDs in the forms people paste, and also searches them as title text', () => {
+      assert.deepStrictEqual(parseWorkItemSearch('123'), { id: 123, words: ['123'] });
+      assert.deepStrictEqual(parseWorkItemSearch(' #45 '), { id: 45, words: ['45'] });
+      assert.deepStrictEqual(parseWorkItemSearch('AB#7'), { id: 7, words: ['7'] });
+      assert.deepStrictEqual(parseWorkItemSearch('https://dev.azure.com/contoso/Fabrikam/_workitems/edit/42585/'), { id: 42585, words: [] });
+      assert.deepStrictEqual(parseWorkItemSearch('0'), { words: ['0'] });
+    });
+
+    it('splits title text into distinct words and waits for two characters', () => {
+      assert.deepStrictEqual(parseWorkItemSearch('  login   Page login '), { words: ['login', 'Page'] });
+      assert.strictEqual(parseWorkItemSearch('a b c d e f g h i j k l')?.words.length, 10);
+      assert.strictEqual(parseWorkItemSearch(''), undefined);
+      assert.strictEqual(parseWorkItemSearch('   '), undefined);
+      assert.strictEqual(parseWorkItemSearch('x'), undefined);
+      assert.deepStrictEqual(parseWorkItemSearch('v2'), { words: ['v2'] });
+    });
+
+    it('builds WIQL: the ID anywhere, or every title word in this project, escaping quotes', () => {
+      assert.strictEqual(
+        workItemSearchWiql({ words: ['login', "user's"] }),
+        "SELECT [System.Id] FROM WorkItems WHERE ([System.TeamProject] = @project AND [System.Title] CONTAINS 'login' AND [System.Title] CONTAINS 'user''s') ORDER BY [System.ChangedDate] DESC",
+      );
+      assert.strictEqual(
+        workItemSearchWiql({ id: 123, words: ['123'] }),
+        "SELECT [System.Id] FROM WorkItems WHERE [System.Id] = 123 OR ([System.TeamProject] = @project AND [System.Title] CONTAINS '123') ORDER BY [System.ChangedDate] DESC",
+      );
+      assert.strictEqual(workItemSearchWiql({ id: 9, words: [] }), 'SELECT [System.Id] FROM WorkItems WHERE [System.Id] = 9 ORDER BY [System.ChangedDate] DESC');
+    });
+
+    it('puts the exact ID first', () => {
+      assert.deepStrictEqual(orderSearchIds([5, 123, 7], 123), [123, 5, 7]);
+      assert.deepStrictEqual(orderSearchIds([5, 7], 123), [5, 7]);
+      assert.deepStrictEqual(orderSearchIds([5, 7], undefined), [5, 7]);
+    });
+  });
+
   describe('assignedToMeWiql', () => {
     it('filters to the current user and project and excludes states, escaping quotes', () => {
       assert.strictEqual(

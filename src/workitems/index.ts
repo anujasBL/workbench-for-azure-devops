@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { ConnectionManager } from '../connection';
 import { WorkItemActions } from './workItemActions';
 import { WorkItemPanelManager } from './workItemPanel';
+import { searchWorkItems } from './workItemSearch';
 import { WorkItemsTreeProvider, WorkItemTreeNode } from './workItemsTree';
 
 /** Accepts a work item id (from code or a webview) or a tree node (from menus); otherwise asks. */
@@ -45,6 +46,13 @@ export function registerWorkItems(context: vscode.ExtensionContext, connections:
     actions.onDidChange(() => tree.refresh()),
     vscode.commands.registerCommand('adoWorkbench.workItems.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('adoWorkbench.workItems.open', withId((id) => panels.open(id))),
+    vscode.commands.registerCommand('adoWorkbench.workItems.search', () =>
+      searchWorkItems(
+        connections,
+        { open: (id) => panels.open(id), openInBrowser: (id) => actions.openInBrowser(id) },
+        () => vscode.workspace.getConfiguration('adoWorkbench.workItems').get<string[]>('excludedStates') ?? [],
+      ),
+    ),
     vscode.commands.registerCommand('adoWorkbench.workItems.changeState', withId((id) => actions.changeState(id))),
     vscode.commands.registerCommand('adoWorkbench.workItems.addComment', withId((id) => actions.addComment(id))),
     vscode.commands.registerCommand('adoWorkbench.workItems.createBranch', withId((id) => actions.createBranch(id))),

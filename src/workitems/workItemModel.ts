@@ -22,6 +22,74 @@ export function assignedToMeWiql(excludedStates: readonly string[]): string {
   return `SELECT [System.Id] FROM WorkItems WHERE ${clauses.join(' AND ')} ORDER BY [System.ChangedDate] DESC`;
 }
 
+/** What the user typed into Search Work Items: an ID, words from the title, or both. */
+export interface WorkItemSearch {
+  /** Set when the whole input is an ID: "123", "#123", "AB#123" or a work item URL. */
+  id?: number;
+  /** Words that must all appear in the title (case-insensitive, any order). */
+  words: string[];
+}
+
+const MAX_SEARCH_WORDS = 10;
+
+/**
+ * Parses search input. An ID-like input is also searched as title text, since
+ * titles can contain numbers ("Upgrade to v2024"). Returns undefined when there
+ * is nothing worth searching for yet (empty, or a single character that is not an ID).
+ */
+export function parseWorkItemSearch(input: string): WorkItemSearch | undefined {
+  const text = input.trim();
+  if (!text) {
+    return undefined;
+  }
+  const url = /\/_workitems\/edit\/(\d+)/i.exec(text);
+  if (url) {
+    return { id: Number(url[1]), words: [] };
+  }
+  const idMatch = /^(?:[a-z]*#)?(\d{1,9})$/i.exec(text);
+  if (idMatch) {
+    const id = Number(idMatch[1]);
+    return id > 0 ? { id, words: [idMatch[1]] } : { words: [idMatch[1]] };
+  }
+  if (text.length < 2) {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  const words: string[] = [];
+  for (const w of text.split(/\s+/)) {
+    const key = w.toLowerCase();
+    if (w && !seen.has(key) && words.length < MAX_SEARCH_WORDS) {
+      seen.add(key);
+      words.push(w);
+    }
+  }
+  return { words };
+}
+
+/**
+ * WIQL for a search: the ID in any project you can see, or titles in this
+ * project containing every word, most recently changed first.
+ */
+export function workItemSearchWiql(search: WorkItemSearch): string {
+  const clauses: string[] = [];
+  if (search.id !== undefined) {
+    clauses.push(`[System.Id] = ${search.id}`);
+  }
+  if (search.words.length) {
+    const title = search.words.map((w) => `[System.Title] CONTAINS ${wiqlString(w)}`).join(' AND ');
+    clauses.push(`([System.TeamProject] = @project AND ${title})`);
+  }
+  return `SELECT [System.Id] FROM WorkItems WHERE ${clauses.join(' OR ')} ORDER BY [System.ChangedDate] DESC`;
+}
+
+/** Search result ids with the exact ID match first, then the rest in query order. */
+export function orderSearchIds(ids: readonly number[], id: number | undefined): number[] {
+  if (id === undefined || !ids.includes(id)) {
+    return [...ids];
+  }
+  return [id, ...ids.filter((i) => i !== id)];
+}
+
 /**
  * Work item ids from a WIQL result, in result order. Flat queries list
  * workItems; tree and one-hop queries list link pairs, from which every

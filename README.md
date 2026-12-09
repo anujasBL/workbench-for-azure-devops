@@ -196,6 +196,15 @@ The **Work Items** view shows:
 - **Assigned to me**: your items in this project, most recently changed first. States listed in `adoWorkbench.workItems.excludedStates` are hidden.
 - **My Queries** and **Shared Queries**: your saved queries, with folders. Expand a query to run it. Flat, tree and one-hop queries are all supported, up to 200 results.
 
+**Search Work Items** (the search icon on the Work Items and Sprint views, or the Command Palette) finds an item by ID or title:
+
+- Type an ID as `123`, `#123` or `AB#123`, or paste a work item link. The ID is found in any project you can see, and is also searched for in titles.
+- Type words from the title. Items in this project whose title contains every word, in any order and any case, are listed, most recently changed first, up to 50.
+- Before you type, your assigned items are suggested.
+- Choose an item to open it, or use its button to open it in the browser.
+
+Search only reads; it doesn't change anything.
+
 Click an item to open it. The item view shows its fields, description, repro steps and acceptance criteria, a summary of its links, and its discussion.
 
 From the item view, the tree's context menu, or the Command Palette you can:

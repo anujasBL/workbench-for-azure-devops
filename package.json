@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "local",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -625,6 +625,12 @@
         "icon": "$(preview)"
       },
       {
+        "command": "adoWorkbench.workItems.search",
+        "title": "Search Work Items…",
+        "category": "Azure DevOps",
+        "icon": "$(search)"
+      },
+      {
         "command": "adoWorkbench.workItems.changeState",
         "title": "Change Work Item State…",
         "category": "Azure DevOps",
@@ -852,6 +858,10 @@
           "when": "adoWorkbench.state == ready"
         },
         {
+          "command": "adoWorkbench.workItems.search",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
           "command": "adoWorkbench.workItems.changeState",
           "when": "adoWorkbench.state == ready"
         },
@@ -957,6 +967,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "adoWorkbench.workItems.search",
+          "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
+          "group": "navigation@0"
+        },
+        {
           "command": "adoWorkbench.workItems.open",
           "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
           "group": "navigation@1"
@@ -995,6 +1010,11 @@
           "command": "adoWorkbench.sprint.selectTeam",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
           "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.search",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
+          "group": "navigation@0"
         },
         {
           "command": "adoWorkbench.sprint.refresh",
