@@ -144,9 +144,10 @@ export class ReleasesTreeProvider implements vscode.TreeDataProvider<ReleaseTree
     md.appendMarkdown('\n\n').appendText(phase.explain(stage));
     md.appendMarkdown('\n\n').appendText(`${a.releaseDefinition?.name ?? ''} › ${releaseName}`);
     md.appendMarkdown('\n\n').appendText(`Assigned to ${approverName(a)}`);
-    md.appendMarkdown('\n\n_Use ✓ to approve or ✗ to reject._');
+    md.appendMarkdown('\n\n_Use ✓ to approve or ✗ to reject. Click to open the release._');
     item.tooltip = md;
     item.contextValue = 'releaseApproval';
+    item.command = { command: 'adoWorkbench.releases.open', title: 'Open Release', arguments: [{ kind: 'approval', approval: a }] };
     return item;
   }
 
@@ -181,9 +182,10 @@ export class ReleasesTreeProvider implements vscode.TreeDataProvider<ReleaseTree
         md.appendMarkdown(`${hoverDot(st.color)} `).appendText(`${s.name}: ${st.label}`).appendMarkdown('  \n');
       }
     }
-    md.appendMarkdown('\n\n_Expand to see each stage, its approvals and actions._');
+    md.appendMarkdown('\n\n_Click to open the release; expand to see each stage, its approvals and actions._');
     item.tooltip = md;
     item.contextValue = 'release';
+    item.command = { command: 'adoWorkbench.releases.open', title: 'Open Release', arguments: [{ kind: 'release', release }] };
     return item;
   }
 
@@ -222,6 +224,7 @@ export class ReleasesTreeProvider implements vscode.TreeDataProvider<ReleaseTree
     item.tooltip = md;
     // ';'-separated flags so menus can match each one with a regex
     item.contextValue = `releaseStage;${actions.deploy ? 'deploy;' : ''}${actions.cancel ? 'cancel;' : ''}${myApproval ? 'approve;' : ''}`;
+    item.command = { command: 'adoWorkbench.releases.open', title: 'Open Release', arguments: [{ kind: 'stage', release, env }] };
     return item;
   }
 

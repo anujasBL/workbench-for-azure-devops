@@ -13,10 +13,12 @@ import {
   definitionWebUrl,
   planStages,
   releaseWebUrl,
+  stageProgress,
   stageActions,
   stageTrigger,
   triggerLabel,
 } from './releaseModel';
+import { ReleasePanelManager } from './releasePanel';
 import { ReleasesService } from './releasesService';
 import { ReleasesTreeProvider, ReleaseTreeNode } from './releasesTree';
 
@@ -37,6 +39,7 @@ export function registerReleases(
   connections: ConnectionManager,
 ): { service: ReleasesService; view: vscode.TreeView<ReleaseTreeNode> } {
   const service = new ReleasesService(connections);
+  const panels = new ReleasePanelManager(connections, service);
   const tree = new ReleasesTreeProvider(connections, service);
   const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: tree, showCollapseAll: true });
   service.setVisible(view.visible);
@@ -360,8 +363,55 @@ export function registerReleases(
     }
   };
 
+  /** Opens the release of a tree node, or one picked from a release pipeline. */
+  const openRelease = async (arg?: unknown) => {
+    const conn = requireConnection();
+    if (!conn) {
+      return;
+    }
+    const node = arg as ReleaseTreeNode | undefined;
+    try {
+      switch (node?.kind) {
+        case 'release':
+        case 'stage':
+        case 'stageApproval':
+        case 'deployment':
+          return await panels.open(node.release.id, node.release.name);
+        case 'approval':
+          if (node.approval.release) {
+            return await panels.open(node.approval.release.id, node.approval.release.name);
+          }
+          return;
+      }
+      const definition = node?.kind === 'definition' ? node.definition : await pickDefinition();
+      if (!definition) {
+        return;
+      }
+      const releases = await progress(service.getReleases(definition.id));
+      if (releases.length === 0) {
+        void vscode.window.showInformationMessage(`${definition.name} has no releases yet.`);
+        return;
+      }
+      const pick = await vscode.window.showQuickPick(
+        releases.map((release) => ({
+          label: release.name,
+          description: release.status === 'active' ? stageProgress(release) : release.status,
+          detail: [release.createdBy?.displayName, relativeTime(release.createdOn)].filter(Boolean).join(' · ') || undefined,
+          release,
+        })),
+        { title: `Open a release of ${definition.name}`, placeHolder: 'Select a release', matchOnDescription: true },
+      );
+      if (pick) {
+        await panels.open(pick.release.id, pick.release.name);
+      }
+    } catch (e) {
+      showError('Could not open the release', e);
+    }
+  };
+
   context.subscriptions.push(
     service,
+    panels,
     tree,
     view,
     view.onDidChangeVisibility((e) => service.setVisible(e.visible)),
@@ -372,6 +422,7 @@ export function registerReleases(
     vscode.commands.registerCommand('adoWorkbench.releases.approve', decide('approved')),
     vscode.commands.registerCommand('adoWorkbench.releases.reject', decide('rejected')),
     vscode.commands.registerCommand('adoWorkbench.releases.openInBrowser', openInBrowser),
+    vscode.commands.registerCommand('adoWorkbench.releases.open', openRelease),
   );
   return { service, view };
 }

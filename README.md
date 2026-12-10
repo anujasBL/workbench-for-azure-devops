@@ -171,6 +171,16 @@ The **Releases** view shows the project's **classic release pipelines** (the *Pi
 
 Hover over any row for details. Colors follow Azure DevOps: purple for waiting for approval, blue for deploying, green for succeeded, red for failed or rejected.
 
+**Release view.** Click a release, one of its stages or an approval (or run **Open Release…**) to open the release laid out like its page in Azure DevOps:
+
+- **Release**: how it was triggered, by whom and when, and its artifacts with their version (click it to open the build) and branch.
+- **Stages** as a graph, joined the way they trigger each other: stages that start after the release, chains of stages that start after one another, and parallel branches on their own rows.
+- Each stage card has its status, who it's waiting on and for how long (or when and for whom it deployed), and buttons: **Approve** and **Reject** when an approval is waiting for you; otherwise **Deploy** / **Redeploy**, **Cancel** and **Logs** (opens the deployment logs in the browser). Deploy and Cancel for any stage are also in the toolbar.
+- The circles on either side of a stage are its **pre-** and **post-deployment approvals**: purple and filled while pending, green when approved, red when rejected, grey when the stage has no approvers. Hover for the approvers and their comments; click one that's yours to approve or reject.
+- The toolbar has **Deploy ▾** and **Cancel ▾** (pick a stage), **Approve multiple** (approve several of your pending approvals with one comment), **Refresh** and **Open in Browser**.
+
+The view refreshes on its own while it's showing: every few seconds while a stage is deploying, every couple of minutes otherwise.
+
 **Create Release…** (+ on a release pipeline or in the view title):
 
 1. **Artifacts**: for each build artifact, pick the run to release, or keep the default version configured in the pipeline. Other artifact types (such as Git or GitHub) use their default version.

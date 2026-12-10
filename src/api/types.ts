@@ -373,6 +373,8 @@ export interface ReleaseEnvironment {
   postDeployApprovals?: ReleaseApproval[];
   deploySteps?: DeploymentAttempt[];
   scheduledDeploymentTime?: string | null;
+  /** When the stage starts: on release creation (event), after other stages (environmentState), or artifact filters. */
+  conditions?: ReleaseCondition[];
 }
 
 export interface ArtifactSourceReference {
@@ -394,6 +396,9 @@ export interface Release {
   status: ReleaseStatus;
   createdOn: string;
   createdBy?: IdentityRef;
+  /** Who the release was created for, when someone or something created it on their behalf. */
+  createdFor?: IdentityRef;
+  modifiedOn?: string;
   description?: string;
   reason?: string;
   releaseDefinition: { id: number; name: string; path?: string };
@@ -406,6 +411,8 @@ export interface ReleaseCondition {
   conditionType: 'undefined' | 'event' | 'environmentState' | 'artifact';
   name: string;
   value?: string;
+  /** On a release's stage: whether the condition has been met. */
+  result?: boolean;
 }
 
 export interface ReleaseDefinitionEnvironment {

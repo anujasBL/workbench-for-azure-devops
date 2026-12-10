@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+2026-12-10
+
+- **Release view**: click a release, stage or approval to open the release laid out like its page in Azure DevOps. The trigger and artifacts appear on the left, and the stages are drawn as a graph with pre- and post-deployment approval gates. Each stage shows its status, who it's waiting on and for how long, and its Approve, Reject, Deploy, Cancel and Logs actions. The toolbar has Deploy, Cancel and Approve multiple. The view refreshes on its own while it's open.
+
 ## 0.7.0
 2026-12-10
 
@@ -16,7 +21,7 @@
 
 ## 0.5.1
 
-- **Azure DevOpsâ€“style icons** from Microsoft's Fluent UI System Icons: work item types as on Azure Boards (the clipboard with a check for Tasks, bug, book, trophy, crown and others, in their type colors), plus icons for pull requests, queries, releases, release pipelines and approvals. Each view also has an icon, shown when you move it to the panel or its own Activity Bar slot.
+- **Azure DevOpsÃ¢â‚¬â€œstyle icons** from Microsoft's Fluent UI System Icons: work item types as on Azure Boards (the clipboard with a check for Tasks, bug, book, trophy, crown and others, in their type colors), plus icons for pull requests, queries, releases, release pipelines and approvals. Each view also has an icon, shown when you move it to the panel or its own Activity Bar slot.
 - **Service colors** for group rows, as in Azure DevOps: Boards green (Assigned to me, queries), Repos orange (pull request groups) and Pipelines blue (release pipelines). New theme colors `adoWorkbench.service.boards`, `.repos` and `.pipelines`.
 - **New extension icon**: the DevOps loop with a cloud badge, and a matching Activity Bar icon.
 
@@ -30,17 +35,17 @@
   - work items mentioned in the branch name or commits (`#123`, `AB#123`) are linked; items assigned to you are offered
   - reviewers from your teams, draft, and auto-complete
   - a confirmation before anything is created
-- **Checks: why a pull request can't complete.** The overview lists every branch policy with its result (build validation, reviewers, comments, work item linking, status checks), plus draft, conflicts and required reviewers. The header and the tree show a summary; **Completeâ€¦** explains what blocks it and offers auto-complete first.
+- **Checks: why a pull request can't complete.** The overview lists every branch policy with its result (build validation, reviewers, comments, work item linking, status checks), plus draft, conflicts and required reviewers. The header and the tree show a summary; **CompleteÃ¢â‚¬Â¦** explains what blocks it and offers auto-complete first.
 - **Notifications and badges** for your finished pipeline runs, new review requests, votes on your pull requests and release approvals waiting for you. Badges on the Pull Requests, Pipelines and Releases views. Checked only while VS Code is focused; each kind can be turned off.
 - **Sprint view**: your team's current iteration grouped into To do, In progress, Resolved and Done, with days left and remaining work. Filter to your items, switch team, and change state, assign to yourself, set remaining work or priority.
-- New commands on work items: **Assign to Me**, **Set Remaining Workâ€¦**, **Set Priorityâ€¦**.
+- New commands on work items: **Assign to Me**, **Set Remaining WorkÃ¢â‚¬Â¦**, **Set PriorityÃ¢â‚¬Â¦**.
 - Personal access tokens now also need **Project and Team: Read** (`vso.project`) for teams.
 
 ## 0.4.0
 
 - **Releases view, reorganized:**
   - Two groups: **Needs my approval** (with a count) and **Release pipelines**.
-  - Each release row shows all its stages in order with status symbols, such as `âœ“ Dev â€º âŸ³ QA â€º â¸ Prod`.
+  - Each release row shows all its stages in order with status symbols, such as `Ã¢Å“â€œ Dev Ã¢â‚¬Âº Ã¢Å¸Â³ QA Ã¢â‚¬Âº Ã¢ÂÂ¸ Prod`.
   - Expanding a stage shows its pre-deployment approvals, then the deployment, then its post-deployment approvals.
   - Each approval shows its status, approver or the person who acted, and whether you can approve it.
 - **Pre- and post-deployment approvals are labeled everywhere:**
@@ -58,7 +63,7 @@
 - **Azure DevOps colors.** Pipeline runs, release stages, pull requests and work items use the Azure DevOps palette:
   - Pull request icons show where the review stands: approved, waiting for author, rejected or merge conflicts.
   - Work item icons use their type's color.
-  - Changed files in a pull request show Source Controlâ€“style A/M/D/R badges.
+  - Changed files in a pull request show Source ControlÃ¢â‚¬â€œstyle A/M/D/R badges.
   - Hovers include colored status and state dots.
   - All the colors are theme colors you can customize.
 - **Pull request overview, redesigned after Azure Repos:**

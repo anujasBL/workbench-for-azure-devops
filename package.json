@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "local",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -409,7 +409,7 @@
       },
       {
         "view": "adoWorkbench.pullRequests",
-        "contents": "Connecting to Azure DevOps…",
+        "contents": "Connecting to Azure DevOpsâ€¦",
         "when": "adoWorkbench.state == loading"
       },
       {
@@ -509,7 +509,7 @@
       },
       {
         "command": "adoWorkbench.pr.vote",
-        "title": "Vote on Pull Request…",
+        "title": "Vote on Pull Requestâ€¦",
         "category": "Azure DevOps",
         "icon": "$(thumbsup)"
       },
@@ -521,7 +521,7 @@
       },
       {
         "command": "adoWorkbench.pr.complete",
-        "title": "Complete Pull Request…",
+        "title": "Complete Pull Requestâ€¦",
         "category": "Azure DevOps",
         "icon": "$(git-merge)"
       },
@@ -563,7 +563,7 @@
       },
       {
         "command": "adoWorkbench.pipelines.queue",
-        "title": "Run Pipeline…",
+        "title": "Run Pipelineâ€¦",
         "category": "Azure DevOps",
         "icon": "$(play)"
       },
@@ -620,43 +620,43 @@
       },
       {
         "command": "adoWorkbench.workItems.open",
-        "title": "Open Work Item…",
+        "title": "Open Work Itemâ€¦",
         "category": "Azure DevOps",
         "icon": "$(preview)"
       },
       {
         "command": "adoWorkbench.workItems.search",
-        "title": "Search Work Items…",
+        "title": "Search Work Itemsâ€¦",
         "category": "Azure DevOps",
         "icon": "$(search)"
       },
       {
         "command": "adoWorkbench.workItems.changeState",
-        "title": "Change Work Item State…",
+        "title": "Change Work Item Stateâ€¦",
         "category": "Azure DevOps",
         "icon": "$(arrow-swap)"
       },
       {
         "command": "adoWorkbench.workItems.addComment",
-        "title": "Comment on Work Item…",
+        "title": "Comment on Work Itemâ€¦",
         "category": "Azure DevOps",
         "icon": "$(comment)"
       },
       {
         "command": "adoWorkbench.workItems.createBranch",
-        "title": "Create Branch from Work Item…",
+        "title": "Create Branch from Work Itemâ€¦",
         "category": "Azure DevOps",
         "icon": "$(git-branch)"
       },
       {
         "command": "adoWorkbench.workItems.linkCommit",
-        "title": "Link Work Item to Commit…",
+        "title": "Link Work Item to Commitâ€¦",
         "category": "Azure DevOps",
         "icon": "$(git-commit)"
       },
       {
         "command": "adoWorkbench.workItems.linkPullRequest",
-        "title": "Link Work Item to Pull Request…",
+        "title": "Link Work Item to Pull Requestâ€¦",
         "category": "Azure DevOps",
         "icon": "$(git-pull-request)"
       },
@@ -674,13 +674,13 @@
       },
       {
         "command": "adoWorkbench.releases.create",
-        "title": "Create Release…",
+        "title": "Create Releaseâ€¦",
         "category": "Azure DevOps",
         "icon": "$(add)"
       },
       {
         "command": "adoWorkbench.releases.deploy",
-        "title": "Deploy Stage…",
+        "title": "Deploy Stageâ€¦",
         "category": "Azure DevOps",
         "icon": "$(rocket)"
       },
@@ -692,13 +692,13 @@
       },
       {
         "command": "adoWorkbench.releases.approve",
-        "title": "Approve…",
+        "title": "Approveâ€¦",
         "category": "Azure DevOps",
         "icon": "$(check)"
       },
       {
         "command": "adoWorkbench.releases.reject",
-        "title": "Reject…",
+        "title": "Rejectâ€¦",
         "category": "Azure DevOps",
         "icon": "$(close)"
       },
@@ -709,8 +709,14 @@
         "icon": "$(link-external)"
       },
       {
+        "command": "adoWorkbench.releases.open",
+        "title": "Open Releaseâ€¦",
+        "category": "Azure DevOps",
+        "icon": "$(preview)"
+      },
+      {
         "command": "adoWorkbench.pr.create",
-        "title": "Create Pull Request…",
+        "title": "Create Pull Requestâ€¦",
         "category": "Azure DevOps",
         "icon": "$(git-pull-request-create)"
       },
@@ -722,13 +728,13 @@
       },
       {
         "command": "adoWorkbench.workItems.setRemainingWork",
-        "title": "Set Remaining Work…",
+        "title": "Set Remaining Workâ€¦",
         "category": "Azure DevOps",
         "icon": "$(clock)"
       },
       {
         "command": "adoWorkbench.workItems.setPriority",
-        "title": "Set Work Item Priority…",
+        "title": "Set Work Item Priorityâ€¦",
         "category": "Azure DevOps",
         "icon": "$(list-ordered)"
       },
@@ -740,7 +746,7 @@
       },
       {
         "command": "adoWorkbench.sprint.selectTeam",
-        "title": "Select Sprint Team…",
+        "title": "Select Sprint Teamâ€¦",
         "category": "Azure DevOps",
         "icon": "$(organization)"
       },
@@ -764,49 +770,49 @@
       },
       {
         "command": "adoWorkbench.workItems.create",
-        "title": "New Work Item…",
+        "title": "New Work Itemâ€¦",
         "category": "Azure DevOps",
         "icon": "$(add)"
       },
       {
         "command": "adoWorkbench.workItems.newChild",
-        "title": "New Child Work Item…",
+        "title": "New Child Work Itemâ€¦",
         "category": "Azure DevOps",
         "icon": "$(add)"
       },
       {
         "command": "adoWorkbench.workItems.edit",
-        "title": "Edit Work Item Field…",
+        "title": "Edit Work Item Fieldâ€¦",
         "category": "Azure DevOps",
         "icon": "$(edit)"
       },
       {
         "command": "adoWorkbench.workItems.editTitle",
-        "title": "Edit Work Item Title…",
+        "title": "Edit Work Item Titleâ€¦",
         "category": "Azure DevOps",
         "icon": "$(edit)"
       },
       {
         "command": "adoWorkbench.workItems.reassign",
-        "title": "Assign Work Item To…",
+        "title": "Assign Work Item Toâ€¦",
         "category": "Azure DevOps",
         "icon": "$(account)"
       },
       {
         "command": "adoWorkbench.workItems.editTags",
-        "title": "Edit Work Item Tags…",
+        "title": "Edit Work Item Tagsâ€¦",
         "category": "Azure DevOps",
         "icon": "$(tag)"
       },
       {
         "command": "adoWorkbench.workItems.setIteration",
-        "title": "Move Work Item to Iteration…",
+        "title": "Move Work Item to Iterationâ€¦",
         "category": "Azure DevOps",
         "icon": "$(calendar)"
       },
       {
         "command": "adoWorkbench.workItems.setArea",
-        "title": "Change Work Item Area…",
+        "title": "Change Work Item Areaâ€¦",
         "category": "Azure DevOps",
         "icon": "$(symbol-namespace)"
       },
@@ -818,19 +824,19 @@
       },
       {
         "command": "adoWorkbench.workItems.addLink",
-        "title": "Add Work Item Link…",
+        "title": "Add Work Item Linkâ€¦",
         "category": "Azure DevOps",
         "icon": "$(link)"
       },
       {
         "command": "adoWorkbench.workItems.removeLink",
-        "title": "Remove Work Item Link…",
+        "title": "Remove Work Item Linkâ€¦",
         "category": "Azure DevOps",
         "icon": "$(close)"
       },
       {
         "command": "adoWorkbench.sprint.newWorkItem",
-        "title": "New Work Item in This Sprint…",
+        "title": "New Work Item in This Sprintâ€¦",
         "category": "Azure DevOps",
         "icon": "$(add)"
       },
@@ -996,6 +1002,10 @@
         {
           "command": "adoWorkbench.releases.openInBrowser",
           "when": "false"
+        },
+        {
+          "command": "adoWorkbench.releases.open",
+          "when": "adoWorkbench.state == ready"
         },
         {
           "command": "adoWorkbench.pr.create",
@@ -1277,6 +1287,16 @@
           "command": "adoWorkbench.releases.openInBrowser",
           "when": "view == adoWorkbench.releases && viewItem == releaseDefinition",
           "group": "2_open@1"
+        },
+        {
+          "command": "adoWorkbench.releases.open",
+          "when": "view == adoWorkbench.releases && viewItem =~ /^(release|releaseApproval|releaseApprovalDone|releaseDeployment|releaseStage;.*)$/",
+          "group": "2_open@0"
+        },
+        {
+          "command": "adoWorkbench.releases.open",
+          "when": "view == adoWorkbench.releases && viewItem == releaseDefinition",
+          "group": "2_open@0"
         },
         {
           "command": "adoWorkbench.releases.openInBrowser",

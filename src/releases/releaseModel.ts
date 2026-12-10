@@ -13,6 +13,7 @@ import {
   ReleaseDefinitionEnvironment,
   ReleaseEnvironment,
 } from '../api/types';
+import { relativeTime } from '../pipelines/pipelineModel';
 import { PaletteKey } from '../util/adoTheme';
 
 export type StageKind =
@@ -350,7 +351,215 @@ export function folderContents(definitions: ReleaseDefinition[], folder: string)
   };
 }
 
+// ---------------------------------------------------------- release view
+
+/** A stage placed on the release view's graph: a column per step of the chain, a row per branch. */
+export interface StageNode {
+  env: ReleaseEnvironment;
+  row: number;
+  col: number;
+  /** Ids of the stages this one starts after. */
+  after: number[];
+  /** Starts as soon as the release is created. */
+  fromRelease: boolean;
+}
+
+/**
+ * Lays the stages out the way Azure DevOps draws them: a stage's column is
+ * how many stages come before it, a chain stays on its row, and each extra
+ * branch gets the next free row under it. Cycles (which Azure DevOps does not
+ * allow) cannot loop forever.
+ */
+export function stageGraph(release: Release): StageNode[] {
+  const stages = sortedStages(release);
+  const byName = new Map(stages.map((s) => [s.name.toLowerCase(), s.id]));
+  const preds = new Map<number, number[]>();
+  const children = new Map<number, ReleaseEnvironment[]>();
+  for (const s of stages) {
+    const ids = (s.conditions ?? [])
+      .filter((c) => c.conditionType === 'environmentState')
+      .map((c) => byName.get(c.name.toLowerCase()))
+      .filter((id): id is number => id !== undefined && id !== s.id);
+    const unique = [...new Set(ids)];
+    preds.set(s.id, unique);
+    for (const p of unique) {
+      children.set(p, [...(children.get(p) ?? []), s]);
+    }
+  }
+
+  const depth = new Map<number, number>();
+  const visiting = new Set<number>();
+  const depthOf = (id: number): number => {
+    const known = depth.get(id);
+    if (known !== undefined) {
+      return known;
+    }
+    if (visiting.has(id)) {
+      return 0;
+    }
+    visiting.add(id);
+    const d = Math.max(-1, ...(preds.get(id) ?? []).map(depthOf)) + 1;
+    visiting.delete(id);
+    depth.set(id, d);
+    return d;
+  };
+
+  const rows = new Map<number, number>();
+  const taken = new Set<string>();
+  let nextRow = 0;
+  const place = (s: ReleaseEnvironment, preferred: number | undefined): void => {
+    if (rows.has(s.id)) {
+      return;
+    }
+    const col = depthOf(s.id);
+    const row = preferred !== undefined && !taken.has(`${preferred}:${col}`) ? preferred : nextRow++;
+    rows.set(s.id, row);
+    taken.add(`${row}:${col}`);
+    (children.get(s.id) ?? []).forEach((c, i) => place(c, i === 0 ? row : undefined));
+  };
+  stages.filter((s) => (preds.get(s.id) ?? []).length === 0).forEach((s) => place(s, undefined));
+  stages.forEach((s) => place(s, undefined)); // stages only reachable through a cycle
+
+  return stages.map((env) => ({
+    env,
+    row: rows.get(env.id) ?? 0,
+    col: depthOf(env.id),
+    after: preds.get(env.id) ?? [],
+    fromRelease: (env.conditions ?? []).some((c) => c.conditionType === 'event' && c.name === 'ReleaseStarted'),
+  }));
+}
+
+/** "Manually triggered", "Continuous deployment", … for a release's reason. */
+export function releaseReasonLabel(reason: string | undefined): string {
+  switch (reason) {
+    case 'manual':
+      return 'Manually triggered';
+    case 'continuousIntegration':
+      return 'Continuous deployment';
+    case 'schedule':
+      return 'Scheduled';
+    case 'pullRequest':
+      return 'Pull request';
+    default:
+      return 'Created';
+  }
+}
+
+/** How long something has been waiting: "for 17 hours". */
+export function waitingFor(iso: string | undefined, now = Date.now()): string {
+  const t = Date.parse(iso ?? '');
+  if (Number.isNaN(t)) {
+    return '';
+  }
+  const minutes = Math.max(0, Math.floor((now - t) / 60000));
+  const plural = (n: number, unit: string) => `for ${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (minutes < 1) {
+    return 'for less than a minute';
+  }
+  if (minutes < 60) {
+    return plural(minutes, 'minute');
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) {
+    return plural(hours, 'hour');
+  }
+  return plural(Math.floor(hours / 24), 'day');
+}
+
+/** A pre- or post-deployment gate circle: its color, a label and the approvals behind it. */
+export interface GateState {
+  tone: PaletteKey;
+  label: string;
+  approvals: ReleaseApproval[];
+}
+
+export function gateState(env: ReleaseEnvironment, phase: ApprovalPhase): GateState {
+  const approvals = stageApprovals(env, phase);
+  if (approvals.length === 0) {
+    return { tone: 'neutral', label: 'No approvers', approvals };
+  }
+  if (approvals.some((a) => a.status === 'pending')) {
+    return { tone: 'attention', label: 'Approval pending', approvals };
+  }
+  if (approvals.some((a) => a.status === 'rejected')) {
+    return { tone: 'failed', label: 'Rejected', approvals };
+  }
+  if (approvals.every((a) => a.status === 'approved' || a.status === 'skipped')) {
+    return { tone: 'succeeded', label: 'Approved', approvals };
+  }
+  return { tone: 'neutral', label: approvalStatus(approvals[0]).label, approvals };
+}
+
+/** Short trigger text for a stage that has not deployed yet. */
+export function stageTriggerShort(env: ReleaseEnvironment): string {
+  const trigger = stageTrigger(env);
+  switch (trigger.kind) {
+    case 'automatic':
+      return 'Deploys after release creation';
+    case 'afterStage':
+      return `Deploys after ${trigger.after.join(', ')}`;
+    case 'manual':
+      return 'Manual deployment';
+  }
+}
+
+/** The one or two lines under a stage's status on its card. */
+export function stageLines(env: ReleaseEnvironment, now = Date.now()): string[] {
+  const pending = pendingApprovals(env);
+  if (pending.length) {
+    const who = [...new Set(pending.map((a) => a.approver?.displayName).filter((n): n is string => !!n))];
+    const since = pending
+      .map((a) => a.createdOn)
+      .filter((d): d is string => !!d)
+      .sort()[0];
+    return [who.length ? `On ${who.join(', ')}` : 'Waiting for approval', waitingFor(since, now)].filter(Boolean);
+  }
+  const attempt = lastAttempt(env);
+  const by = attempt?.requestedFor?.displayName ?? attempt?.requestedBy?.displayName;
+  switch (deploymentKind(env)) {
+    case 'notStarted':
+      return [stageTriggerShort(env)];
+    case 'scheduled':
+      return [env.scheduledDeploymentTime ? `At ${new Date(env.scheduledDeploymentTime).toLocaleString()}` : 'Scheduled'];
+    case 'inProgress':
+    case 'queued':
+      return [by ? `For ${by}` : '', attempt?.queuedOn ? `Started ${relativeTime(attempt.queuedOn, now)}` : ''].filter(Boolean);
+    default:
+      return [relativeTime(attempt?.lastModifiedOn ?? attempt?.queuedOn, now), by ? `By ${by}` : ''].filter(Boolean);
+  }
+}
+
+export interface ArtifactSummary {
+  alias: string;
+  type: string;
+  primary: boolean;
+  /** Build number or other version name. */
+  version?: string;
+  branch?: string;
+  /** The version's page (a build's results), only when it is an https URL. */
+  url?: string;
+}
+
+export function artifactSummary(artifact: ReleaseArtifact): ArtifactSummary {
+  const ref = artifact.definitionReference ?? {};
+  const branch = ref.branch?.name ?? ref.branch?.id;
+  const url = ref.artifactSourceVersionUrl?.id;
+  return {
+    alias: artifact.alias,
+    type: artifact.type,
+    primary: !!artifact.isPrimary,
+    version: ref.version?.name ?? ref.version?.id,
+    branch: branch ? branch.replace(/^refs\/heads\//, '') : undefined,
+    url: url && /^https:\/\//i.test(url) ? url : undefined,
+  };
+}
+
 // --------------------------------------------------------------- links
+
+/** A stage's deployment logs on the web. */
+export function stageLogsUrl(orgUrl: string, project: string, releaseId: number, environmentId: number): string {
+  return `${orgUrl.replace(/\/+$/, '')}/${encodeURIComponent(project)}/_releaseProgress?_a=release-environment-logs&releaseId=${releaseId}&environmentId=${environmentId}`;
+}
 
 export function releaseWebUrl(orgUrl: string, project: string, release: Pick<Release, 'id' | '_links'>): string {
   return (
