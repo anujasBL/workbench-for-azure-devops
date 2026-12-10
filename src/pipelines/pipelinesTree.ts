@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { Build, TimelineIssue, TimelineRecord } from '../api/types';
+import { Build, PipelineApproval, TimelineIssue, TimelineRecord } from '../api/types';
+import { waitingOn } from './runModel';
 import { ConnectionManager } from '../connection';
 import { colorId, hoverDot } from '../util/adoTheme';
 import { showError } from '../util/errors';
@@ -17,6 +18,8 @@ import {
 import { PipelinesService } from './pipelinesService';
 
 export type PipelineTreeNode =
+  | { kind: 'approvals'; count: number }
+  | { kind: 'approval'; approval: PipelineApproval }
   | { kind: 'run'; build: Build }
   | { kind: 'record'; build: Build; node: TimelineNode }
   | { kind: 'issue'; build: Build; record: TimelineRecord; issue: TimelineIssue; index: number }
@@ -46,6 +49,16 @@ export class PipelinesTreeProvider implements vscode.TreeDataProvider<PipelineTr
 
   getTreeItem(node: PipelineTreeNode): vscode.TreeItem {
     switch (node.kind) {
+      case 'approvals': {
+        const item = new vscode.TreeItem('Needs my approval', vscode.TreeItemCollapsibleState.Expanded);
+        item.id = 'pipelineApprovals';
+        item.iconPath = new vscode.ThemeIcon('adoWorkbench-approval', new vscode.ThemeColor(colorId('attention')));
+        item.description = `${node.count} waiting`;
+        item.tooltip = 'Approvals of YAML pipeline runs (environments and other protected resources) waiting for you or a group you are in, in any pipeline of the project.';
+        return item;
+      }
+      case 'approval':
+        return this.approvalItem(node.approval);
       case 'run':
         return this.runItem(node.build);
       case 'record':
@@ -75,6 +88,31 @@ export class PipelinesTreeProvider implements vscode.TreeDataProvider<PipelineTr
     }
   }
 
+  private approvalItem(a: PipelineApproval): vscode.TreeItem {
+    const runName = a.pipeline?.owner?.name;
+    const item = new vscode.TreeItem(a.pipeline?.name ?? 'Pipeline approval', vscode.TreeItemCollapsibleState.None);
+    item.id = `pipelineApproval:${a.id}`;
+    item.iconPath = new vscode.ThemeIcon('adoWorkbench-approval', new vscode.ThemeColor(colorId('attention')));
+    const who = waitingOn(a);
+    item.description = [runName ? `#${runName}` : '', who.length ? `on ${who.join(', ')}` : '', relativeTime(a.createdOn)].filter(Boolean).join(' · ');
+    const md = new vscode.MarkdownString(undefined, true);
+    md.supportHtml = true;
+    md.appendMarkdown(`${hoverDot('attention')} **Approval needed** `).appendText(`${a.pipeline?.name ?? ''}${runName ? ` #${runName}` : ''}`);
+    if (a.instructions) {
+      md.appendMarkdown('\n\n').appendText(a.instructions);
+    }
+    if (who.length) {
+      md.appendMarkdown('\n\n').appendText(`Waiting on ${who.join(', ')}`);
+    }
+    md.appendMarkdown(`\n\n_Use ✓ to approve or ✗ to reject${a.pipeline?.owner?.id ? '; click to open the run' : ''}._`);
+    item.tooltip = md;
+    item.contextValue = 'pipelineApproval';
+    if (a.pipeline?.owner?.id) {
+      item.command = { command: 'adoWorkbench.pipelines.openRun', title: 'Open Run', arguments: [a.pipeline.owner.id] };
+    }
+    return item;
+  }
+
   private runItem(build: Build): vscode.TreeItem {
     const kind = buildStatusKind(build);
     const item = new vscode.TreeItem(`${build.definition.name} #${build.buildNumber}`, vscode.TreeItemCollapsibleState.Collapsed);
@@ -96,8 +134,10 @@ export class PipelinesTreeProvider implements vscode.TreeDataProvider<PipelineTr
     if (duration) {
       md.appendMarkdown('\n\n').appendText(`Duration: ${duration}`);
     }
+    md.appendMarkdown('\n\n_Click to open the run; expand to see its jobs and steps._');
     item.tooltip = md;
     item.contextValue = `pipelineRun:${kind}`;
+    item.command = { command: 'adoWorkbench.pipelines.openRun', title: 'Open Run', arguments: [{ kind: 'run', build }] };
     return item;
   }
 
@@ -133,16 +173,21 @@ export class PipelinesTreeProvider implements vscode.TreeDataProvider<PipelineTr
       return [];
     }
     if (!node) {
+      const approvals = this.service.approvals;
+      const head: PipelineTreeNode[] = approvals.length ? [{ kind: 'approvals', count: approvals.length }] : [];
       if (!this.service.branch) {
-        return [{ kind: 'message', text: 'Not on a branch (detached HEAD)', icon: 'info' }];
+        return [...head, { kind: 'message', text: 'Not on a branch (detached HEAD)', icon: 'info' }];
       }
       if (this.service.error && this.service.builds.length === 0) {
-        return [{ kind: 'message', text: 'Could not load runs. See output for details.', icon: 'error' }];
+        return [...head, { kind: 'message', text: 'Could not load runs. See output for details.', icon: 'error' }];
       }
       if (this.service.builds.length === 0) {
-        return [{ kind: 'message', text: `No runs for ${shortRef(this.service.branch)}`, icon: 'info' }];
+        return [...head, { kind: 'message', text: `No runs for ${shortRef(this.service.branch)}`, icon: 'info' }];
       }
-      return this.service.builds.map((build) => ({ kind: 'run', build }));
+      return [...head, ...this.service.builds.map((build): PipelineTreeNode => ({ kind: 'run', build }))];
+    }
+    if (node.kind === 'approvals') {
+      return this.service.approvals.map((approval) => ({ kind: 'approval', approval }));
     }
     if (node.kind === 'run') {
       try {

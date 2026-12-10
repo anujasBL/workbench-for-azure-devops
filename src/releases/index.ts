@@ -18,6 +18,7 @@ import {
   stageTrigger,
   triggerLabel,
 } from './releaseModel';
+import { ReleaseLogProvider, RELEASE_LOG_SCHEME } from './releaseLogs';
 import { ReleasePanelManager } from './releasePanel';
 import { ReleasesService } from './releasesService';
 import { ReleasesTreeProvider, ReleaseTreeNode } from './releasesTree';
@@ -409,9 +410,73 @@ export function registerReleases(
     }
   };
 
+  const logs = new ReleaseLogProvider(connections);
+
+  const openLogs = async (arg?: unknown) => {
+    const stage = stageFrom(arg);
+    if (stage) {
+      await logs.pickAndOpen(stage.release, stage.env);
+    }
+  };
+
+  /** The release behind a tree node or view. */
+  const releaseOf = (arg: unknown): Release | undefined => {
+    const node = arg as ReleaseTreeNode | undefined;
+    switch (node?.kind) {
+      case 'release':
+      case 'stage':
+      case 'stageApproval':
+      case 'deployment':
+        return node.release;
+      default:
+        return undefined;
+    }
+  };
+
+  const abandon = async (arg?: unknown) => {
+    const conn = requireConnection();
+    const release = releaseOf(arg);
+    if (!conn || !release) {
+      return;
+    }
+    if (release.status !== 'active') {
+      void vscode.window.showInformationMessage(`${release.name} is ${release.status === 'abandoned' ? 'already abandoned' : 'not active'}.`);
+      return;
+    }
+    const comment = await vscode.window.showInputBox({
+      title: `Abandon ${release.name}`,
+      prompt: 'Reason (optional). Press Enter to continue, Escape to cancel.',
+    });
+    if (comment === undefined) {
+      return;
+    }
+    const ok = await vscode.window.showWarningMessage(
+      `Abandon ${release.name} of ${release.releaseDefinition.name}?`,
+      {
+        modal: true,
+        detail: 'Deployments in progress are canceled, pending approvals are dropped, and the release can no longer be deployed.',
+      },
+      'Abandon Release',
+    );
+    if (ok !== 'Abandon Release') {
+      return;
+    }
+    try {
+      await progress(conn.client.abandonRelease(release.id, comment.trim() || undefined));
+      vscode.window.setStatusBarMessage(`$(circle-slash) Abandoned ${release.name}`, 5000);
+      service.invalidate();
+    } catch (e) {
+      showError(`Could not abandon ${release.name}`, e);
+    }
+  };
+
   context.subscriptions.push(
     service,
     panels,
+    logs,
+    vscode.workspace.registerTextDocumentContentProvider(RELEASE_LOG_SCHEME, logs),
+    vscode.commands.registerCommand('adoWorkbench.releases.openLogs', openLogs),
+    vscode.commands.registerCommand('adoWorkbench.releases.abandon', abandon),
     tree,
     view,
     view.onDidChangeVisibility((e) => service.setVisible(e.visible)),

@@ -205,6 +205,54 @@ export class HttpClient {
   }
 
   /**
+   * Starts downloading a file (an artifact, for example) and returns the
+   * response so the body can be streamed to disk. Credentials are sent only
+   * to hosts `trusted` accepts; redirects, typically to blob storage with a
+   * signed URL, are followed by hand so the token never goes anywhere else.
+   */
+  async fetchFile(url: string, trusted: (u: URL) => boolean, signal?: AbortSignal): Promise<Response> {
+    let current = new URL(url);
+    for (let hop = 0; hop < 6; hop++) {
+      if (current.protocol !== 'https:') {
+        throw new AdoError('unknown', 'Refusing to download over a connection that is not https');
+      }
+      const headers: Record<string, string> = { Accept: '*/*' };
+      const withAuth = trusted(current);
+      if (withAuth) {
+        headers.Authorization = (await this.credentials.getCredentials()).authorization;
+        headers['X-TFS-FedAuthRedirect'] = 'Suppress';
+      }
+      let response: Response;
+      try {
+        response = await this.fetchImpl(current.toString(), { method: 'GET', headers, redirect: 'manual', signal });
+      } catch (e) {
+        if (signal?.aborted || (e instanceof Error && e.name === 'AbortError')) {
+          throw new AdoError('cancelled', 'Download cancelled');
+        }
+        throw new AdoError('network', e instanceof Error ? e.message : String(e));
+      }
+      this.options.logger?.debug(`GET ${describeUrl(current.toString())} -> ${response.status} (download)`);
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get('location');
+        if (!location) {
+          throw new AdoError('unknown', 'The download was redirected without a location', response.status);
+        }
+        current = new URL(location, current);
+        continue;
+      }
+      if (withAuth && (response.status === 401 || response.status === 203)) {
+        this.credentials.onUnauthorized?.();
+        throw await this.toError(response);
+      }
+      if (!response.ok) {
+        throw await this.toError(response);
+      }
+      return response;
+    }
+    throw new AdoError('unknown', 'The download was redirected too many times');
+  }
+
+  /**
    * Fetches every page of a list API that pages with the x-ms-continuationtoken
    * header (builds, definitions, ...). Stops after maxItems.
    */

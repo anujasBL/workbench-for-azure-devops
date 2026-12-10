@@ -1,6 +1,13 @@
+import { isAdoError } from './errors';
 import { CredentialProvider, HttpClient, HttpOptions } from './http';
 import {
   Build,
+  BuildArtifact,
+  BuildDefinition,
+  PipelineApproval,
+  PipelineApprovalUpdate,
+  PipelineRun,
+  RunPipelineParameters,
   BuildDefinitionReference,
   CommentThreadContext,
   CompletionOptions,
@@ -398,6 +405,104 @@ export class AdoClient {
     });
   }
 
+  /** A pipeline definition with its process (YAML file), repository and variables. */
+  getBuildDefinition(definitionId: number): Promise<BuildDefinition> {
+    return this.http.request<BuildDefinition>(this.p(`build/definitions/${definitionId}`));
+  }
+
+  /** A text file at the tip of a branch, or undefined if it does not exist there. */
+  async getFileAtBranch(repoId: string, path: string, branch: string): Promise<string | undefined> {
+    try {
+      const item = await this.http.request<GitItem>(this.p(`git/repositories/${repoId}/items`), {
+        query: {
+          path,
+          'versionDescriptor.version': branch.replace(/^refs\/heads\//, ''),
+          'versionDescriptor.versionType': 'branch',
+          includeContent: true,
+          $format: 'json',
+        },
+      });
+      return item.content ?? '';
+    } catch (e) {
+      if (isAdoError(e) && e.kind === 'notFound') {
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Starts a run of a YAML pipeline with parameters, stages to skip and variables.
+   * https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline (vso.build_execute)
+   */
+  runPipeline(pipelineId: number, params: RunPipelineParameters): Promise<PipelineRun> {
+    return this.http.request<PipelineRun>(this.p(`pipelines/${pipelineId}/runs`), {
+      method: 'POST',
+      body: { ...params, previewRun: false },
+    });
+  }
+
+  /** Expands a YAML pipeline without running it, to list its stages. Creates nothing, so it may be retried. */
+  previewPipeline(pipelineId: number, params: RunPipelineParameters): Promise<PipelineRun> {
+    return this.http.request<PipelineRun>(this.p(`pipelines/${pipelineId}/runs`), {
+      method: 'POST',
+      body: { ...params, previewRun: true },
+      idempotent: true,
+    });
+  }
+
+  /**
+   * Re-runs one stage of a run: its failed jobs, or all of its jobs.
+   * https://learn.microsoft.com/rest/api/azure/devops/build/stages/update (vso.build_execute)
+   */
+  async retryStage(buildId: number, stageRefName: string, forceRetryAllJobs: boolean): Promise<void> {
+    await this.http.request<unknown>(this.p(`build/builds/${buildId}/stages/${encodeURIComponent(stageRefName)}`), {
+      method: 'PATCH',
+      body: { state: 'retry', forceRetryAllJobs },
+    });
+  }
+
+  async listArtifacts(buildId: number): Promise<BuildArtifact[]> {
+    const res = await this.http.request<{ value: BuildArtifact[] } | undefined>(this.p(`build/builds/${buildId}/artifacts`));
+    return res?.value ?? [];
+  }
+
+  /** Starts downloading a file from Azure DevOps; the token is sent only to Azure DevOps hosts. */
+  downloadFile(url: string, signal?: AbortSignal): Promise<Response> {
+    return this.http.fetchFile(url, (u) => isAzureDevOpsHost(u, this.orgUrl), signal);
+  }
+
+  /** YAML pipeline approvals by id, with their approvers. */
+  async getPipelineApprovals(ids: string[]): Promise<PipelineApproval[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const res = await this.http.request<{ value: PipelineApproval[] } | PipelineApproval[] | undefined>(this.p('pipelines/approvals'), {
+      query: { approvalIds: ids, $expand: 'steps' },
+    });
+    return listOf(res);
+  }
+
+  /** Pending YAML pipeline approvals that a user can act on. */
+  async listMyPipelineApprovals(userId: string): Promise<PipelineApproval[]> {
+    const res = await this.http.request<{ value: PipelineApproval[] } | PipelineApproval[] | undefined>(this.p('pipelines/approvals'), {
+      query: { state: 'pending', userIds: [userId], $expand: 'steps', top: 100 },
+    });
+    return listOf(res);
+  }
+
+  /**
+   * Approves, rejects or reassigns YAML pipeline approvals.
+   * https://learn.microsoft.com/rest/api/azure/devops/approvalsandchecks/approvals/update (vso.build_execute)
+   */
+  async updatePipelineApprovals(updates: PipelineApprovalUpdate[]): Promise<PipelineApproval[]> {
+    const res = await this.http.request<{ value: PipelineApproval[] } | PipelineApproval[] | undefined>(this.p('pipelines/approvals'), {
+      method: 'PATCH',
+      body: updates,
+    });
+    return listOf(res);
+  }
+
   /**
    * Recent successful (or partially successful) runs of a build pipeline, newest first.
    * `project` defaults to this project; release artifacts can come from another one.
@@ -620,6 +725,38 @@ export class AdoClient {
     return res.value ?? [];
   }
 
+  /**
+   * Abandons a release: its stages stop and it can no longer be deployed.
+   * https://learn.microsoft.com/rest/api/azure/devops/release/releases/update-release-resource (vso.release_execute)
+   */
+  abandonRelease(releaseId: number, comment?: string): Promise<Release> {
+    return this.release.request<Release>(this.p(`release/releases/${releaseId}`), {
+      method: 'PATCH',
+      body: { status: 'abandoned', manualEnvironments: null, comment: comment ?? '' },
+    });
+  }
+
+  /**
+   * The log of one task of a release deployment, from the task's logUrl when it
+   * is on this organization's release host, or else from the Get Task Log URL.
+   */
+  getReleaseTaskLog(ids: { releaseId: number; environmentId: number; phaseId: number; taskId: number }, logUrl?: string): Promise<string> {
+    let url = this.p(
+      `release/releases/${ids.releaseId}/environments/${ids.environmentId}/deployPhases/${ids.phaseId}/tasks/${ids.taskId}/logs`,
+    );
+    if (logUrl) {
+      try {
+        const given = new URL(logUrl);
+        if (given.protocol === 'https:' && given.host === new URL(this.release.baseUrl).host) {
+          url = given.toString();
+        }
+      } catch {
+        // not a URL; use the documented path
+      }
+    }
+    return this.release.request<string>(url, { responseType: 'text' });
+  }
+
   /** Approves or rejects a pre- or post-deployment approval. */
   updateApproval(
     approvalId: number,
@@ -631,6 +768,33 @@ export class AdoClient {
       body: { status, comments: comments ?? '' },
     });
   }
+}
+
+function listOf<T>(res: { value: T[] } | T[] | undefined): T[] {
+  if (!res) {
+    return [];
+  }
+  return Array.isArray(res) ? res : (res.value ?? []);
+}
+
+/**
+ * Hosts that may receive the Azure DevOps token: the organization's own host,
+ * dev.azure.com and its service subdomains, and *.visualstudio.com (where
+ * pipeline artifacts are served). Anything else, such as blob storage behind
+ * a redirect, is fetched without credentials.
+ */
+export function isAzureDevOpsHost(url: URL, orgUrl: string): boolean {
+  if (url.protocol !== 'https:') {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  let orgHost = '';
+  try {
+    orgHost = new URL(orgUrl).hostname.toLowerCase();
+  } catch {
+    // ignore
+  }
+  return host === orgHost || host === 'dev.azure.com' || host.endsWith('.dev.azure.com') || host.endsWith('.visualstudio.com');
 }
 
 /** Policy evaluations are only available as a preview version. */

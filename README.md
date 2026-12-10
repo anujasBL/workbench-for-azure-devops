@@ -63,11 +63,13 @@ Create an organization-scoped token at `https://dev.azure.com/{org}/_usersSettin
 | --- | --- | --- |
 | Code: Read & write | `vso.code_write` | Pull requests, file contents, votes, completing pull requests |
 | Pull request threads: Read & write | `vso.threads_full` | Comment threads |
-| Build: Read & execute | `vso.build_execute` | Pipeline runs, logs, re-run and run |
+| Build: Read & execute | `vso.build_execute` | Pipeline runs, logs, artifacts, re-running jobs and stages, running pipelines, and approving YAML pipeline approvals |
 | Work Items: Read & write | `vso.work_write` | Work items, queries, state changes, comments, links |
-| Release: Read, write, execute & manage | `vso.release_manage` | Classic releases: create releases, deploy and cancel stages, approve and reject. *Manage* is the only Release scope that allows approving; if you don't approve releases, `vso.release_execute` (Read, write & execute) is enough for everything else. |
+| Release: Read, write, execute & manage | `vso.release_manage` | Classic releases: create and abandon releases, deploy and cancel stages, read deployment logs, approve and reject. *Manage* is the only Release scope that allows approving; if you don't approve releases, `vso.release_execute` (Read, write & execute) is enough for everything else. |
 | Project and Team: Read | `vso.project` | Your teams, for the **Sprint** view and the reviewer list when creating a pull request |
 | User Profile: Read | `vso.profile` | Identifying you (for "Created by me" and votes) |
+
+The Approvals API also lists **Pipeline Resources: Use** (`vso.pipelineresources_use`). If approving a YAML pipeline run fails with "missing a required scope", add it to the token.
 
 Paste the token when you're prompted, or run **Azure DevOps: Set Personal Access Token**. It is stored in VS Code SecretStorage (your operating system's credential store) and kept separately for each organization.
 
@@ -131,11 +133,32 @@ The **Pipelines** view shows the 20 most recent runs of pipelines that build thi
 
   Paths from build agents (such as `D:\a\1\s\…`, `/home/vsts/work/1/s/…` and self-hosted `_work` folders) are mapped back to your local repository.
 - **Errors**: the errors and warnings of a failing step are listed under it. Click one to jump to the file and line it reports. If it reports no location, the matching line of the log opens instead.
+- **Needs my approval**: YAML pipeline runs waiting at an environment for your approval are listed at the top of the view, including approvals assigned to a group you are in. Approve or reject with the ✓ and ✗ buttons; **Reassign…** is in the context menu. Click one to open its run.
 - **Re-run Failed Jobs**: re-runs the failed jobs of a completed multi-stage YAML run.
 - **Run Again**: queues a new run of the same pipeline on the same branch.
 - **Cancel Run**: cancels a running run, after you confirm.
-- **Run Pipeline…** (▶ in the view title): pick a pipeline and a branch, then queue a run.
+- **Run Pipeline…** (▶ in the view title): see below.
 - **Open in Browser**: opens a run, or a specific job or step.
+
+**Run view.** Click a run (or run **Open Run…**) to open it laid out like its page in Azure DevOps:
+
+- The header shows the run's status, branch, commit, who started it, why, and how long it has taken.
+- **Stages** appear as cards from left to right. Each card shows the stage's status, its jobs (click one to open its log), and the checks it is waiting on. An approval waiting for you has **Approve**, **Reject** and **Reassign** buttons. Other approvals show who they're waiting on.
+- **Rerun stage** on a finished stage re-runs its failed jobs or all of its jobs, after you confirm.
+- **Errors and warnings** from the run's steps. Click one to go to the file and line it reports.
+- **Artifacts** with their size. **Download** saves one as a .zip, with progress and a Cancel button. Artifacts published to a file share can't be downloaded this way; their path is shown instead.
+- The toolbar has **Approve** (or **Approve multiple**), **Run again**, **Rerun failed jobs**, **Cancel**, **Refresh** and **Open in Browser**.
+
+The view refreshes on its own while the run is in progress.
+
+**Run Pipeline…** asks for a pipeline and a branch. For YAML pipelines in Azure Repos it then offers what the web's *Run pipeline* panel offers:
+
+1. **Parameters**: the runtime parameters declared at the top of the pipeline's YAML file on that branch. Pick the ones to change. Booleans and parameters with a fixed list of values are chosen from a list. Other values are typed and checked as you type. Object and list parameters are entered as YAML.
+2. **Stages to run**: for multi-stage pipelines, untick stages to skip them. The stage list comes from a preview of the pipeline, so it reflects your parameters.
+3. **Variables**: set pipeline variables that allow *Let users override this value when running this pipeline*. Secret variables are typed into a password box.
+4. A confirmation lists anything that differs from the defaults.
+
+Classic pipelines, and YAML pipelines in other repositories, are queued on the branch you pick, as before.
 
 The view refreshes every 15 seconds while a run is in progress and every 2 minutes otherwise. It stops polling while the VS Code window is in the background. Logs of steps that are still running reload when you click Refresh.
 
@@ -175,9 +198,12 @@ Hover over any row for details. Colors follow Azure DevOps: purple for waiting f
 
 - **Release**: how it was triggered, by whom and when, and its artifacts with their version (click it to open the build) and branch.
 - **Stages** as a graph, joined the way they trigger each other: stages that start after the release, chains of stages that start after one another, and parallel branches on their own rows.
-- Each stage card has its status, who it's waiting on and for how long (or when and for whom it deployed), and buttons: **Approve** and **Reject** when an approval is waiting for you; otherwise **Deploy** / **Redeploy**, **Cancel** and **Logs** (opens the deployment logs in the browser). Deploy and Cancel for any stage are also in the toolbar.
-- The circles on either side of a stage are its **pre-** and **post-deployment approvals**: purple and filled while pending, green when approved, red when rejected, grey when the stage has no approvers. Hover for the approvers and their comments; click one that's yours to approve or reject.
-- The toolbar has **Deploy ▾** and **Cancel ▾** (pick a stage), **Approve multiple** (approve several of your pending approvals with one comment), **Refresh** and **Open in Browser**.
+- Each stage card has its status, who it's waiting on and for how long (or when and for whom it deployed), and buttons: **Approve** and **Reject** when an approval is waiting for you; otherwise **Deploy** / **Redeploy**, **Cancel** and **Logs**. Deploy and Cancel for any stage are also in the toolbar.
+- The circles on either side of a stage are its **pre-** and **post-deployment conditions**: approvals and **deployment gates**. They are purple and filled while an approval is pending, blue while gates are being evaluated, green when approved or the gates succeeded, red when rejected or the gates failed, and grey when the stage has neither. A shield marks a stage with gates but no approvers. Hover for the approvers, their comments, and the gates. Click one that's yours to approve or reject. A stage whose gates are being evaluated says which gates and for how long.
+- **Logs** opens a stage's deployment logs in VS Code. Pick a task (the failed one is preselected) to open its log in an editor, or open all of them in the browser.
+- The toolbar has **Deploy ▾** and **Cancel ▾** (pick a stage), **Approve multiple** (approve several of your pending approvals with one comment), **Abandon**, **Refresh** and **Open in Browser**.
+- **Variables** tab: the release's variables, each stage's variables, and linked variable groups with the stages they apply to, as the release was created. Secret values are never shown.
+- **History** tab: when the release was created, deployments requested and their results, approvals, gate results and ignored gates, and abandonment, newest first. It is built from the release itself, so edits to the release (such as changed variables) are only shown on the web.
 
 The view refreshes on its own while it's showing: every few seconds while a stage is deploying, every couple of minutes otherwise.
 
@@ -195,6 +221,8 @@ Other actions, from the buttons on each row, the context menu, or the Command Pa
 - **Deploy Stage…** / **Redeploy** (🚀): starts a deployment of a stage that isn't currently deploying, after you confirm.
 - **Cancel Deployment** (■): cancels a stage that is deploying, queued or scheduled, after you confirm.
 - **Approve…** / **Reject…** (✓ / ✗): on an approval that's yours, or on a stage that is waiting for your approval. You can add a comment. Rejecting asks you to confirm.
+- **Open Deployment Logs…**: on a stage.
+- **Abandon Release…**: on an active release. Its stages stop and it can no longer be deployed. You can give a reason, and you're asked to confirm.
 - **Open in Browser**: on any release, stage, approval or release pipeline.
 
 While the view is visible, it refreshes every 15 seconds if a deployment is running and every 2 minutes otherwise, using the same settings as the Pipelines view. It doesn't poll while the view is hidden or the window is in the background.
@@ -319,10 +347,10 @@ Type `adoWorkbench.` inside `workbench.colorCustomizations` in your settings to 
 
 ## Privacy and security
 
-- **No telemetry.** The extension sends nothing anywhere except to `dev.azure.com` and `vsrm.dev.azure.com` (Release Management), for your own organization.
+- **No telemetry.** The extension sends nothing anywhere except to `dev.azure.com` and `vsrm.dev.azure.com` (Release Management), for your own organization. When you download an artifact, Azure DevOps may redirect the download to its storage; that request is made **without** your token, which is only ever sent to Azure DevOps hosts over https.
 - **Tokens** are kept in memory or in VS Code SecretStorage, and never in settings or files. They are never written to the output channel. The log records only the method, path, query parameter *names* and status of each request. As a second safeguard, every log line is scrubbed for anything that looks like a credential.
 - **Webviews** (the pull request overview and the work item view) run under a strict Content Security Policy that allows only the extension's own script. HTML that comes from Azure DevOps, such as descriptions and comments, is sanitized before it is shown.
-- **Write actions only happen when you trigger them.** These are creating pull requests, setting auto-complete, voting, commenting, completing, re-running, queuing, creating releases, deploying, approving, changing state, assigning, setting remaining work or priority, and linking. Creating or completing a pull request, cancelling a run, creating a release, deploying or cancelling a stage, and rejecting an approval ask you to confirm first.
+- **Write actions only happen when you trigger them.** These are creating pull requests, setting auto-complete, voting, commenting, completing, re-running, queuing, creating and abandoning releases, deploying, approving, reassigning approvals, changing state, assigning, setting remaining work or priority, and linking. Creating or completing a pull request, cancelling a run, re-running a stage, running a pipeline with changed parameters, stages or variables, creating or abandoning a release, deploying or cancelling a stage, and rejecting an approval ask you to confirm first.
 - **Rate limits.** The client follows Azure DevOps rate-limit guidance. It honors `Retry-After` on any response, and retries throttled (429) and transient (5xx) responses with backoff.
 
 ## Limitations
@@ -343,8 +371,10 @@ Known gaps:
 - Checking out pull requests from forks.
 - Team reviewer groups: **Waiting for my review** lists only pull requests where you are a reviewer yourself.
 - Images in descriptions that are stored as Azure DevOps attachments don't display, because they need authentication.
-- Releases: approvals and stage gates on YAML pipeline environments aren't supported; only classic release pipelines are. Release logs, variables at release time and scheduled deployments aren't shown in VS Code yet; use **Open in Browser**.
-- **Re-run Failed Jobs** applies only to multi-stage YAML pipelines. For classic pipelines, use **Run Again**.
+- Classic release approvals can't be reassigned or deferred ("Approve with deferred deployment") from VS Code, because the Release Approvals API has no documented way to do either; use **Open in Browser**. Gates can't be ignored from VS Code. Scheduled deployments aren't shown.
+- YAML pipeline approvals can be reassigned only to people in your teams.
+- **Run Pipeline…** reads runtime parameters only from pipelines whose YAML is in Azure Repos, and only from the pipeline's own file, not from templates it extends.
+- **Re-run Failed Jobs** and **Rerun stage** apply only to multi-stage YAML pipelines. For classic pipelines, use **Run Again**.
 
 ## Troubleshooting
 

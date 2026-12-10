@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { Build, TimelineRecord } from '../api/types';
+import { Build, PipelineApproval, TimelineRecord } from '../api/types';
 import { ConnectionManager } from '../connection';
 import { log } from '../util/log';
 import { buildStatusKind } from './pipelineModel';
@@ -17,6 +17,8 @@ export class PipelinesService implements vscode.Disposable {
   private _builds: Build[] = [];
   private _branch: string | undefined;
   private _error: unknown;
+  private _approvals: PipelineApproval[] = [];
+  private approvalsFailed = false;
   private readonly timelines = new Map<number, { records: TimelineRecord[]; final: boolean }>();
   private inFlight: Promise<void> | undefined;
   private pending = false;
@@ -65,6 +67,11 @@ export class PipelinesService implements vscode.Disposable {
     return this._builds[0];
   }
 
+  /** Pending YAML pipeline approvals I can act on, in any pipeline of the project. */
+  get approvals(): PipelineApproval[] {
+    return this._approvals;
+  }
+
   /** Fetches runs now and reschedules the next poll. */
   refresh(): Promise<void> {
     if (this.disposed) {
@@ -91,7 +98,27 @@ export class PipelinesService implements vscode.Disposable {
     clearTimeout(this.timer);
     const conn = this.connections.connection;
     this._branch = this.connections.currentBranchRef;
-    if (!conn || !this._branch) {
+    if (!conn) {
+      this._builds = [];
+      this._approvals = [];
+      this._error = undefined;
+      this.emitter.fire();
+      return;
+    }
+    try {
+      const approvals = await conn.client.listMyPipelineApprovals(conn.user.id);
+      if (conn === this.connections.connection) {
+        this._approvals = approvals.filter((a) => a.status === 'pending');
+        this.approvalsFailed = false;
+      }
+    } catch (e) {
+      if (!this.approvalsFailed) {
+        log.warn(`Could not load pipeline approvals: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      this.approvalsFailed = true;
+      this._approvals = [];
+    }
+    if (!this._branch) {
       this._builds = [];
       this._error = undefined;
       this.emitter.fire();
@@ -128,8 +155,7 @@ export class PipelinesService implements vscode.Disposable {
     const running = this._builds.some((b) => {
       const k = buildStatusKind(b);
       return k === 'running' || k === 'queued';
-    });
-    const seconds = running
+    });    const seconds = running
       ? Math.max(5, config.get<number>('pollIntervalSeconds') ?? 15)
       : Math.max(30, config.get<number>('idlePollIntervalSeconds') ?? 120);
     this.timer = setTimeout(() => {

@@ -1,10 +1,14 @@
 import * as vscode from 'vscode';
-import { Build, TimelineIssue, TimelineRecord } from '../api/types';
+import { Build, PipelineApproval, TimelineIssue, TimelineRecord } from '../api/types';
 import { ConnectionManager } from '../connection';
 import { shortRef } from '../pr/prModel';
 import { showError } from '../util/errors';
+import { approvalTitle, decidePipelineApprovals, reassignPipelineApproval } from './approvals';
 import { LocationResolver, LOG_SCHEME, LogContentProvider, LogLinkProvider, openIssue, openLog } from './logs';
+import { buildStatusKind, relativeTime, STATUS_ICON } from './pipelineModel';
 import { PipelinesService } from './pipelinesService';
+import { RunPanelManager } from './runPanel';
+import { runPipelineInteractive } from './runPipeline';
 import { PipelineStatusBar, PipelinesTreeProvider, PipelineTreeNode } from './pipelinesTree';
 
 function buildFrom(arg: unknown): Build | undefined {
@@ -25,13 +29,69 @@ export function registerPipelines(
   const resolver = new LocationResolver(connections);
   const view = vscode.window.createTreeView('adoWorkbench.pipelines', { treeDataProvider: tree, showCollapseAll: true });
 
+  const runs = new RunPanelManager(connections, service);
+
   const updateTitle = () => {
     view.description = service.branch ? shortRef(service.branch) : undefined;
   };
   service.onDidChange(updateTitle);
 
+  /** A run picked from the current branch's recent runs, for the Command Palette. */
+  const pickRun = async (): Promise<Build | undefined> => {
+    if (service.builds.length === 0) {
+      void vscode.window.showInformationMessage('No pipeline runs for the current branch.');
+      return undefined;
+    }
+    const pick = await vscode.window.showQuickPick(
+      service.builds.map((b) => ({
+        label: `${b.definition.name} #${b.buildNumber}`,
+        description: [STATUS_ICON[buildStatusKind(b)].label, relativeTime(b.finishTime ?? b.queueTime)].filter(Boolean).join(' · '),
+        build: b,
+      })),
+      { title: 'Open a pipeline run', placeHolder: 'Select a run' },
+    );
+    return pick?.build;
+  };
+
+  /** The approval behind a tree node, or one picked from my pending pipeline approvals. */
+  const approvalFrom = async (arg: unknown, verb: string): Promise<PipelineApproval | undefined> => {
+    const node = arg as PipelineTreeNode | undefined;
+    if (node?.kind === 'approval') {
+      return node.approval;
+    }
+    await service.refresh();
+    const approvals = service.approvals;
+    if (approvals.length === 0) {
+      void vscode.window.showInformationMessage('No pipeline approvals are waiting for you.');
+      return undefined;
+    }
+    const pick = await vscode.window.showQuickPick(
+      approvals.map((a) => ({
+        label: a.pipeline?.name ?? 'Pipeline approval',
+        description: [a.pipeline?.owner?.name ? `#${a.pipeline.owner.name}` : '', relativeTime(a.createdOn)].filter(Boolean).join(' · '),
+        detail: a.instructions,
+        approval: a,
+      })),
+      { title: `${verb} a pipeline approval`, placeHolder: 'Select an approval' },
+    );
+    return pick?.approval;
+  };
+
+  const decide = async (arg: unknown, status: 'approved' | 'rejected') => {
+    const conn = connections.connection;
+    if (!conn) {
+      return;
+    }
+    const approval = await approvalFrom(arg, status === 'approved' ? 'Approve' : 'Reject');
+    if (approval && (await decidePipelineApprovals(conn, [approval], status, approvalTitle(approval)))) {
+      await service.refresh();
+      runs.refreshAll();
+    }
+  };
+
   context.subscriptions.push(
     service,
+    runs,
     tree,
     logs,
     view,
@@ -41,6 +101,7 @@ export function registerPipelines(
 
     vscode.commands.registerCommand('adoWorkbench.pipelines.refresh', async () => {
       await service.refresh();
+      runs.refreshAll();
       // reopened in-progress logs show the latest output
       for (const doc of vscode.workspace.textDocuments) {
         if (doc.uri.scheme === LOG_SCHEME && doc.uri.query !== 'final') {
@@ -161,21 +222,47 @@ export function registerPipelines(
         if (!pick) {
           return;
         }
-        const branch = await vscode.window.showInputBox({
-          title: `Run ${pick.definition.name}`,
-          prompt: 'Branch to run',
-          value: shortRef(connections.currentBranchRef ?? conn.repo.defaultBranch),
-          validateInput: (v) => (v.trim() ? undefined : 'Enter a branch name'),
-        });
-        if (!branch) {
+        const run = await runPipelineInteractive(conn, pick.definition, connections.currentBranchRef ?? conn.repo.defaultBranch ?? 'main');
+        if (!run) {
           return;
         }
-        const ref = branch.startsWith('refs/') ? branch.trim() : `refs/heads/${branch.trim()}`;
-        const queued = await conn.client.queueBuild(pick.definition.id, ref);
-        vscode.window.setStatusBarMessage(`$(play) Queued ${pick.definition.name} #${queued.buildNumber}`, 5000);
         await service.refresh();
+        const open = await vscode.window.showInformationMessage(`Queued ${pick.definition.name} #${run.name}.`, 'Open Run');
+        if (open) {
+          await runs.open(run.id, `${pick.definition.name} #${run.name}`);
+        }
       } catch (e) {
         showError('Could not run the pipeline', e);
+      }
+    }),
+
+    vscode.commands.registerCommand('adoWorkbench.pipelines.openRun', async (arg?: unknown) => {
+      if (typeof arg === 'number' && Number.isInteger(arg) && arg > 0) {
+        return runs.open(arg);
+      }
+      const node = arg as PipelineTreeNode | undefined;
+      if (node?.kind === 'approval') {
+        const runId = node.approval.pipeline?.owner?.id;
+        if (typeof runId === 'number') {
+          return runs.open(runId, node.approval.pipeline?.name);
+        }
+        void vscode.window.showInformationMessage('Azure DevOps did not say which run this approval belongs to.');
+        return;
+      }
+      const build = buildFrom(arg) ?? (arg === undefined ? await pickRun() : undefined);
+      if (build) {
+        await runs.open(build.id, `${build.definition.name} #${build.buildNumber}`);
+      }
+    }),
+
+    vscode.commands.registerCommand('adoWorkbench.pipelines.approve', (arg?: unknown) => decide(arg, 'approved')),
+    vscode.commands.registerCommand('adoWorkbench.pipelines.reject', (arg?: unknown) => decide(arg, 'rejected')),
+    vscode.commands.registerCommand('adoWorkbench.pipelines.reassign', async (arg?: unknown) => {
+      const conn = connections.connection;
+      const approval = await approvalFrom(arg, 'Reassign');
+      if (conn && approval && (await reassignPipelineApproval(conn, approval, approvalTitle(approval)))) {
+        await service.refresh();
+        runs.refreshAll();
       }
     }),
   );

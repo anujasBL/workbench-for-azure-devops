@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0
+2026-12-10
+
+**Pipelines (YAML)**
+
+- **Approvals and checks**: runs waiting at an environment for your approval appear under **Needs my approval** at the top of the Pipelines view. You can approve, reject or reassign them there, in the run view, or from the Command Palette.
+- **Run view**: click a run to open it laid out like its page in Azure DevOps. It shows stage cards with their jobs, approvals and checks, the run's errors and warnings, and its artifacts. The view refreshes on its own while the run is in progress.
+- **Rerun stage**: re-run a finished stage's failed jobs, or all of its jobs.
+- **Artifacts**: list a run's artifacts with their size, and download one as a .zip with progress and cancel. Your token is sent only to Azure DevOps hosts, never to the storage a download is redirected to.
+- **Run Pipeline…** now asks for runtime parameters (read from the pipeline's YAML on the chosen branch), lets you untick stages to skip, and lets you set variables that can be overridden at queue time, then confirms what differs from the defaults.
+
+**Releases**
+
+- The release view has **Variables** and **History** tabs.
+- **Deployment gates** are shown on the stage graph and cards beside approvals: which gates, whether they're being evaluated, succeeded or failed, and which were ignored.
+- **Deployment logs open in VS Code**: pick a task of a stage's latest deployment to open its log in an editor.
+- **Abandon Release…** from the release view toolbar and the release context menu.
+
 ## 0.8.0
 2026-12-10
 

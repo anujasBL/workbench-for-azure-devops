@@ -13,7 +13,11 @@ import {
   approvalStatus,
   artifactSummary,
   gateState,
+  gatesLabel,
   isActiveRelease,
+  releaseHistory,
+  releaseVariables,
+  VariableSection,
   releaseReasonLabel,
   releaseWebUrl,
   STAGE_ICON,
@@ -23,12 +27,11 @@ import {
   stageKind,
   stageLines,
   StageNode,
-  stageLogsUrl,
 } from './releaseModel';
 import { ReleasesService } from './releasesService';
 
 type Message =
-  | { type: 'refresh' | 'browser' | 'deployPick' | 'cancelPick' | 'approveAll' }
+  | { type: 'refresh' | 'browser' | 'deployPick' | 'cancelPick' | 'approveAll' | 'abandon' }
   | { type: 'deploy' | 'cancel' | 'logs'; env: number }
   | { type: 'gate'; env: number; phase: ApprovalPhase }
   | { type: 'approve' | 'reject'; approval: number }
@@ -217,10 +220,13 @@ export class ReleasePanelManager implements vscode.Disposable {
       case 'logs': {
         const env = envById(m.env);
         if (env) {
-          await vscode.env.openExternal(vscode.Uri.parse(stageLogsUrl(conn.remote.orgUrl, conn.client.project, release.id, env.id)));
+          await vscode.commands.executeCommand('adoWorkbench.releases.openLogs', this.stageNode(release, env));
         }
         return;
       }
+      case 'abandon':
+        await vscode.commands.executeCommand('adoWorkbench.releases.abandon', { kind: 'release', release });
+        return;
       case 'artifact': {
         const artifact = Number.isInteger(m.index) ? release.artifacts?.[m.index] : undefined;
         const url = artifact ? artifactSummary(artifact).url : undefined;
@@ -378,6 +384,7 @@ const KIND_ICON: Record<StageKind, string> = {
   inProgress: ICONS.refresh.replace('class="icon"', 'class="icon spin"'),
   preApproval: ICONS.clock,
   postApproval: ICONS.clock,
+  gates: ICONS.shield,
   succeeded: ICONS.passCircle,
   partial: ICONS.warningCircle,
   failed: ICONS.errorCircle,
@@ -393,13 +400,24 @@ function gateHtml(env: ReleaseEnvironment, phase: ApprovalPhase, mine: ReleaseAp
     const by = a.status !== 'pending' && a.approvedBy?.displayName ? ` by ${a.approvedBy.displayName}` : '';
     return `${a.approver?.displayName ?? 'Approver'}: ${status}${by}${a.comments ? ` (“${a.comments}”)` : ''}`;
   });
+  const gates = gate.gates
+    ? [
+        `Gates (${gatesLabel(gate.gates).toLowerCase()}): ${gate.gates.names.join(', ') || 'configured'}`,
+        gate.gates.succeedingSince ? `Succeeding since ${new Date(gate.gates.succeedingSince).toLocaleString()}` : '',
+        gate.gates.ignored.length ? `Ignored: ${gate.gates.ignored.join(', ')}` : '',
+      ]
+    : [];
   const mineHere = mine.some((a) => a.releaseEnvironment?.id === env.id && approvalPhase(a) === phase);
-  const title = [`${label}: ${gate.label}`, ...who, mineHere ? 'Click to approve or reject.' : ''].filter(Boolean).join('\n');
+  const title = [`${label.replace('approval', 'conditions')}: ${gate.label}`, ...who, ...gates, mineHere ? 'Click to approve or reject.' : '']
+    .filter(Boolean)
+    .join('\n');
   const pending = gate.tone === 'attention';
   const cls = `gate ${phase} tone-${gate.tone}${pending ? ' filled' : ''}`;
+  // A person for approvals; a shield when the stage only has gates.
+  const icon = gate.approvals.length === 0 && gate.gates ? ICONS.shield : ICONS.person;
   return mineHere
-    ? `<button class="${cls} mine" data-action="gate" data-env="${env.id}" data-phase="${phase}" title="${escapeHtml(title)}">${ICONS.person}</button>`
-    : `<span class="${cls}" title="${escapeHtml(title)}">${ICONS.person}</span>`;
+    ? `<button class="${cls} mine" data-action="gate" data-env="${env.id}" data-phase="${phase}" title="${escapeHtml(title)}">${icon}</button>`
+    : `<span class="${cls}" title="${escapeHtml(title)}">${icon}</span>`;
 }
 
 function stageCard(release: Release, node: StageNode, mine: ReleaseApproval[]): string {
@@ -501,18 +519,66 @@ export function render(release: Release, mine: ReleaseApproval[]): string {
       <button data-action="deployPick"${canDeploy ? '' : ' disabled'}>${ICONS.play}Deploy ▾</button>
       <button data-action="cancelPick"${canCancel ? '' : ' disabled'}>${ICONS.stop}Cancel ▾</button>
       ${mine.length ? `<button class="primary" data-action="approveAll">${ICONS.person}${mine.length > 1 ? `Approve multiple (${mine.length})` : 'Approve'}</button>` : ''}
+      ${release.status === 'active' ? `<button data-action="abandon" title="Stop the release; it can no longer be deployed">${ICONS.close}Abandon</button>` : ''}
       <span class="sep"></span>
       <button data-action="refresh" title="Refresh">${ICONS.refresh}Refresh</button>
       <button data-action="browser">${ICONS.external}Open in Browser</button>
     </div>
-    <div class="headings"><span class="h-release">Release</span><span class="h-stages">Stages</span></div>
-    <div class="graph-scroll" id="graph-scroll">
-      <div class="graph">
-        ${svg}
-        ${releaseCard(release)}
-        ${nodes.length ? nodes.map((n) => stageCard(release, n, mine)).join('') : '<div class="stage c0 r0 empty muted">No stages</div>'}
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="pipeline">Pipeline</button>
+      <button class="tab" role="tab" data-tab="variables">Variables</button>
+      <button class="tab" role="tab" data-tab="history">History</button>
+    </nav>
+    <section class="tab-page" data-page="pipeline">
+      <div class="headings"><span class="h-release">Release</span><span class="h-stages">Stages</span></div>
+      <div class="graph-scroll" id="graph-scroll">
+        <div class="graph">
+          ${svg}
+          ${releaseCard(release)}
+          ${nodes.length ? nodes.map((n) => stageCard(release, n, mine)).join('') : '<div class="stage c0 r0 empty muted">No stages</div>'}
+        </div>
       </div>
-    </div>`;
+    </section>
+    <section class="tab-page" data-page="variables" hidden>${variablesPage(release)}</section>
+    <section class="tab-page" data-page="history" hidden>${historyPage(release)}</section>`;
+}
+
+const SECTION_KIND: Record<VariableSection['kind'], string> = { release: 'Release variables', stage: 'Stage', group: 'Variable group' };
+
+function variablesPage(release: Release): string {
+  const sections = releaseVariables(release);
+  if (sections.length === 0) {
+    return '<p class="muted">This release has no variables.</p>';
+  }
+  return sections
+    .map(
+      (s) => `<section class="card"><h2><span class="muted">${escapeHtml(SECTION_KIND[s.kind])}</span>${s.kind === 'release' ? '' : escapeHtml(s.title)}</h2>
+      <table class="vars"><tbody>${s.rows
+        .map(
+          (r) =>
+            `<tr><td class="var-name">${escapeHtml(r.name)}</td><td class="var-value">${
+              r.secret ? '<span class="muted">•••••• (secret)</span>' : r.value ? `<code>${escapeHtml(r.value)}</code>` : '<span class="muted">(empty)</span>'
+            }</td></tr>`,
+        )
+        .join('')}</tbody></table></section>`,
+    )
+    .join('');
+}
+
+function historyPage(release: Release): string {
+  const events = releaseHistory(release);
+  if (events.length === 0) {
+    return '<p class="muted">No history.</p>';
+  }
+  const rows = events.map(
+    (e) => `<li class="event tone-${e.tone}"><span class="dot"></span><div class="event-body">
+      <div>${escapeHtml(e.text)}${e.who ? ` <span class="muted">· ${escapeHtml(e.who)}</span>` : ''}</div>
+      ${e.detail ? `<div class="muted event-detail">“${escapeHtml(e.detail)}”</div>` : ''}
+      <div class="muted event-when" title="${escapeHtml(new Date(e.when).toLocaleString())}">${escapeHtml(new Date(e.when).toLocaleString())}</div>
+    </div></li>`,
+  );
+  return `<section class="card"><ul class="plain history">${rows.join('')}</ul>
+    <p class="muted small-note">Built from the release's deployments, approvals and gates. Edits to the release itself are only shown on the web.</p></section>`;
 }
 
 export function shell(body: string): string {
@@ -566,12 +632,32 @@ button.link { background: none; border: none; color: var(--vscode-textLink-foreg
 .gate.mine { cursor: pointer; } .gate.mine:hover { outline: 2px solid var(--vscode-focusBorder); }
 .gate .icon { width: 15px; height: 15px; }
 .spin { animation: spin 1.4s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); margin: 6px 0 12px; }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 12px; color: var(--vscode-descriptionForeground); }
+.tab:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.tab.active { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
+table.vars { border-collapse: collapse; width: 100%; } .vars td { padding: 4px 8px; border-top: 1px solid var(--vscode-widget-border, transparent); vertical-align: top; }
+.var-name { width: 35%; font-family: var(--vscode-editor-font-family); word-break: break-all; } .var-value { word-break: break-all; }
+.history .event { align-items: flex-start; gap: 10px; padding: 6px 0; } .history .dot { margin-top: 6px; }
+.event-body { min-width: 0; } .event-detail { font-style: italic; } .event-when, .small-note { font-size: 0.85em; }
 ${POSITION_CSS}
 `;
 
 const SCRIPT = `
 const vscode = acquireVsCodeApi();
+const state = vscode.getState() || { tab: 'pipeline' };
+function applyTab() {
+  document.querySelectorAll('.tab').forEach((t) => {
+    const on = t.dataset.tab === state.tab;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.tab-page').forEach((p) => { p.hidden = p.dataset.page !== state.tab; });
+}
+applyTab();
 document.addEventListener('click', (ev) => {
+  const tab = ev.target.closest('[data-tab]');
+  if (tab) { state.tab = tab.dataset.tab; vscode.setState(state); applyTab(); return; }
   const el = ev.target.closest('[data-action]');
   if (!el || el.disabled) { return; }
   ev.preventDefault();
@@ -585,6 +671,7 @@ window.addEventListener('message', (ev) => {
   const scroller = document.getElementById('graph-scroll');
   const left = scroller ? scroller.scrollLeft : 0;
   document.getElementById('root').innerHTML = m.html;
+  applyTab();
   const next = document.getElementById('graph-scroll');
   if (next) { next.scrollLeft = left; }
 });

@@ -215,6 +215,97 @@ export interface Timeline {
   records: TimelineRecord[];
 }
 
+/** A build (pipeline) definition. process.type is 2 for YAML pipelines, 1 for classic designer builds. */
+export interface BuildDefinition {
+  id: number;
+  name: string;
+  path?: string;
+  process?: { type: number; yamlFilename?: string };
+  repository?: { id: string; type: string; name?: string; defaultBranch?: string };
+  /** Variables defined on the pipeline; those with allowOverride can be set when queuing a run. */
+  variables?: Record<string, { value?: string; isSecret?: boolean; allowOverride?: boolean } | undefined>;
+  _links?: { web?: { href: string } };
+}
+
+/** Pipelines - Runs: Run Pipeline body. https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline */
+export interface RunPipelineParameters {
+  previewRun?: boolean;
+  resources?: { repositories?: Record<string, { refName?: string; version?: string }> };
+  stagesToSkip?: string[];
+  templateParameters?: Record<string, unknown>;
+  variables?: Record<string, { value: string; isSecret?: boolean }>;
+}
+
+export interface PipelineRun {
+  id: number;
+  name: string;
+  state?: 'unknown' | 'inProgress' | 'canceling' | 'completed';
+  result?: 'unknown' | 'succeeded' | 'failed' | 'canceled';
+  /** The YAML after templates are expanded; returned for preview runs. */
+  finalYaml?: string;
+}
+
+export interface BuildArtifact {
+  id: number;
+  name: string;
+  /** Id of the job that produced the artifact. */
+  source?: string;
+  resource?: {
+    type?: string;
+    data?: string;
+    downloadUrl?: string;
+    url?: string;
+    properties?: Record<string, string | undefined>;
+  };
+}
+
+/** YAML pipeline approvals (Approvals and Checks). */
+export type PipelineApprovalStatus =
+  | 'undefined'
+  | 'uninitiated'
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'skipped'
+  | 'canceled'
+  | 'timedOut'
+  | 'failed'
+  | 'completed'
+  | 'all';
+
+export interface PipelineApprovalStep {
+  assignedApprover?: IdentityRef;
+  actualApprover?: IdentityRef;
+  status?: PipelineApprovalStatus;
+  comment?: string;
+  initiatedOn?: string;
+  lastModifiedOn?: string;
+  order?: number;
+}
+
+export interface PipelineApproval {
+  id: string;
+  status: PipelineApprovalStatus;
+  createdOn?: string;
+  lastModifiedOn?: string;
+  instructions?: string;
+  minRequiredApprovers?: number;
+  executionOrder?: 'anyOrder' | 'inSequence';
+  blockedApprovers?: IdentityRef[];
+  steps?: PipelineApprovalStep[];
+  /** Not in the reference docs, but returned by the service: the pipeline and run waiting for the approval. */
+  pipeline?: { id?: string | number; name?: string; owner?: { id?: number; name?: string; _links?: { web?: { href: string } } } };
+}
+
+export interface PipelineApprovalUpdate {
+  approvalId: string;
+  status?: 'approved' | 'rejected';
+  comment?: string;
+  /** With reassignTo: the approver (you, or your group) handing the approval on. */
+  assignedApprover?: { id: string };
+  reassignTo?: { id: string };
+}
+
 // -------------------------------------------------------------- work items
 
 export interface WorkItem {
@@ -361,6 +452,86 @@ export interface DeploymentAttempt {
   lastModifiedOn?: string;
   requestedBy?: IdentityRef;
   requestedFor?: IdentityRef;
+  reason?: string;
+  releaseDeployPhases?: ReleaseDeployPhase[];
+  preDeploymentGates?: ReleaseGates;
+  postDeploymentGates?: ReleaseGates;
+}
+
+export type ReleaseTaskStatus =
+  | 'unknown'
+  | 'pending'
+  | 'inProgress'
+  | 'success'
+  | 'failure'
+  | 'canceled'
+  | 'skipped'
+  | 'succeeded'
+  | 'failed'
+  | 'partiallySucceeded';
+
+export interface ReleaseTask {
+  id: number;
+  name: string;
+  status?: ReleaseTaskStatus;
+  rank?: number;
+  startTime?: string;
+  finishTime?: string;
+  logUrl?: string;
+  lineCount?: number;
+  agentName?: string;
+  timelineRecordId?: string;
+  issues?: Array<{ issueType?: string; message?: string }>;
+}
+
+export interface ReleaseDeployPhase {
+  id?: number;
+  phaseId?: string;
+  name?: string;
+  phaseType?: string;
+  rank?: number;
+  status?: string;
+  startedOn?: string;
+  deploymentJobs?: Array<{ job?: ReleaseTask; tasks?: ReleaseTask[] }>;
+}
+
+export type GateStatus = 'none' | 'pending' | 'inProgress' | 'succeeded' | 'failed' | 'canceled';
+
+/** The state of a stage's deployment gates for one deployment attempt. */
+export interface ReleaseGates {
+  id?: number;
+  status?: GateStatus;
+  startedOn?: string;
+  lastModifiedOn?: string;
+  succeedingSince?: string;
+  stabilizationCompletedOn?: string;
+  ignoredGates?: Array<{ name?: string; lastModifiedOn?: string }>;
+}
+
+/** The gate configuration a stage was created with. */
+export interface GatesSnapshot {
+  gatesOptions?: {
+    isEnabled?: boolean;
+    timeout?: number;
+    samplingInterval?: number;
+    stabilizationTime?: number;
+    minimumSuccessDuration?: number;
+  };
+  gates?: Array<{ tasks?: Array<{ name?: string; enabled?: boolean }> }>;
+}
+
+export interface ConfigurationVariableValue {
+  value?: string;
+  isSecret?: boolean;
+  allowOverride?: boolean;
+}
+
+export interface VariableGroup {
+  id: number;
+  name: string;
+  description?: string;
+  type?: string;
+  variables?: Record<string, { value?: string; isSecret?: boolean; isReadOnly?: boolean } | undefined>;
 }
 
 export interface ReleaseEnvironment {
@@ -375,6 +546,10 @@ export interface ReleaseEnvironment {
   scheduledDeploymentTime?: string | null;
   /** When the stage starts: on release creation (event), after other stages (environmentState), or artifact filters. */
   conditions?: ReleaseCondition[];
+  variables?: Record<string, ConfigurationVariableValue | undefined>;
+  variableGroups?: VariableGroup[];
+  preDeploymentGatesSnapshot?: GatesSnapshot;
+  postDeploymentGatesSnapshot?: GatesSnapshot;
 }
 
 export interface ArtifactSourceReference {
@@ -404,6 +579,10 @@ export interface Release {
   releaseDefinition: { id: number; name: string; path?: string };
   environments?: ReleaseEnvironment[];
   artifacts?: ReleaseArtifact[];
+  variables?: Record<string, ConfigurationVariableValue | undefined>;
+  variableGroups?: VariableGroup[];
+  modifiedBy?: IdentityRef;
+  keepForever?: boolean;
   _links?: WebLinks;
 }
 

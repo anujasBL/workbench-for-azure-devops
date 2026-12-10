@@ -6,6 +6,8 @@
 import {
   Build,
   EnvironmentStatus,
+  GateStatus,
+  ReleaseTask,
   Release,
   ReleaseApproval,
   ReleaseArtifact,
@@ -23,6 +25,7 @@ export type StageKind =
   | 'inProgress'
   | 'preApproval'
   | 'postApproval'
+  | 'gates'
   | 'succeeded'
   | 'partial'
   | 'failed'
@@ -37,6 +40,7 @@ export const STAGE_ICON: Record<StageKind, { icon: string; color: PaletteKey; la
   inProgress: { icon: 'sync~spin', color: 'running', label: 'Deploying', symbol: '⟳' },
   preApproval: { icon: 'sign-in', color: 'attention', label: 'Pre-deployment approval pending', symbol: '⏸' },
   postApproval: { icon: 'sign-out', color: 'attention', label: 'Post-deployment approval pending', symbol: '⏸' },
+  gates: { icon: 'watch', color: 'running', label: 'Evaluating gates', symbol: '⟳' },
   succeeded: { icon: 'pass-filled', color: 'succeeded', label: 'Succeeded', symbol: '✓' },
   partial: { icon: 'warning', color: 'warning', label: 'Partially succeeded', symbol: '◐' },
   failed: { icon: 'error', color: 'failed', label: 'Failed', symbol: '✗' },
@@ -140,7 +144,7 @@ export function deploymentKind(env: ReleaseEnvironment): StageKind {
   }
 }
 
-/** The stage as a whole: a pending approval wins, since that is what the stage waits for. */
+/** The stage as a whole: a pending approval wins, since that is what the stage waits for, then gates being evaluated. */
 export function stageKind(env: ReleaseEnvironment): StageKind {
   const pending = pendingApprovals(env);
   if (pending.some((a) => approvalPhase(a) === 'pre')) {
@@ -149,7 +153,68 @@ export function stageKind(env: ReleaseEnvironment): StageKind {
   if (pending.length > 0) {
     return 'postApproval';
   }
+  if (gatesEvaluating(env)) {
+    return 'gates';
+  }
   return deploymentKind(env);
+}
+
+// ------------------------------------------------------------------- gates
+
+const EVALUATING: ReadonlySet<GateStatus | undefined> = new Set<GateStatus | undefined>(['pending', 'inProgress']);
+
+/** Gates of the latest deployment attempt are being evaluated, before or after the deployment. */
+export function gatesEvaluating(env: ReleaseEnvironment): boolean {
+  const attempt = lastAttempt(env);
+  return EVALUATING.has(attempt?.preDeploymentGates?.status) || EVALUATING.has(attempt?.postDeploymentGates?.status);
+}
+
+export interface StageGates {
+  /** Names of the enabled gates, from the stage's configuration. */
+  names: string[];
+  /** Status in the latest deployment attempt; undefined before they have run. */
+  status?: GateStatus;
+  startedOn?: string;
+  succeedingSince?: string;
+  ignored: string[];
+}
+
+/** A stage's pre- or post-deployment gates, or undefined when it has none. */
+export function stageGates(env: ReleaseEnvironment, phase: ApprovalPhase): StageGates | undefined {
+  const snapshot = phase === 'pre' ? env.preDeploymentGatesSnapshot : env.postDeploymentGatesSnapshot;
+  const names = (snapshot?.gates ?? [])
+    .flatMap((g) => g.tasks ?? [])
+    .filter((t) => t.enabled !== false && t.name)
+    .map((t) => t.name as string);
+  const attempt = lastAttempt(env);
+  const run = phase === 'pre' ? attempt?.preDeploymentGates : attempt?.postDeploymentGates;
+  const status = run?.status && run.status !== 'none' ? run.status : undefined;
+  if (!(snapshot?.gatesOptions?.isEnabled && names.length) && !status) {
+    return undefined;
+  }
+  return {
+    names,
+    status,
+    startedOn: run?.startedOn,
+    succeedingSince: run?.succeedingSince,
+    ignored: (run?.ignoredGates ?? []).map((g) => g.name).filter((n): n is string => !!n),
+  };
+}
+
+export function gatesLabel(g: StageGates): string {
+  switch (g.status) {
+    case 'pending':
+    case 'inProgress':
+      return 'Evaluating gates';
+    case 'succeeded':
+      return 'Gates succeeded';
+    case 'failed':
+      return 'Gates failed';
+    case 'canceled':
+      return 'Gates canceled';
+    default:
+      return `${g.names.length} gate${g.names.length === 1 ? '' : 's'}`;
+  }
 }
 
 export function isActiveStage(env: ReleaseEnvironment): boolean {
@@ -466,28 +531,40 @@ export function waitingFor(iso: string | undefined, now = Date.now()): string {
   return plural(Math.floor(hours / 24), 'day');
 }
 
-/** A pre- or post-deployment gate circle: its color, a label and the approvals behind it. */
+/** A pre- or post-deployment conditions circle: its color, a label, and the approvals and gates behind it. */
 export interface GateState {
   tone: PaletteKey;
   label: string;
   approvals: ReleaseApproval[];
+  gates?: StageGates;
 }
 
 export function gateState(env: ReleaseEnvironment, phase: ApprovalPhase): GateState {
   const approvals = stageApprovals(env, phase);
-  if (approvals.length === 0) {
-    return { tone: 'neutral', label: 'No approvers', approvals };
-  }
+  const gates = stageGates(env, phase);
+  const base: Pick<GateState, 'approvals' | 'gates'> = gates ? { approvals, gates } : { approvals };
   if (approvals.some((a) => a.status === 'pending')) {
-    return { tone: 'attention', label: 'Approval pending', approvals };
+    return { ...base, tone: 'attention', label: 'Approval pending' };
   }
   if (approvals.some((a) => a.status === 'rejected')) {
-    return { tone: 'failed', label: 'Rejected', approvals };
+    return { ...base, tone: 'failed', label: 'Rejected' };
+  }
+  if (gates?.status === 'pending' || gates?.status === 'inProgress') {
+    return { ...base, tone: 'running', label: 'Evaluating gates' };
+  }
+  if (gates?.status === 'failed') {
+    return { ...base, tone: 'failed', label: 'Gates failed' };
+  }
+  if (approvals.length === 0) {
+    if (gates?.status === 'succeeded') {
+      return { ...base, tone: 'succeeded', label: 'Gates succeeded' };
+    }
+    return { ...base, tone: 'neutral', label: gates ? gatesLabel(gates) : 'No approvers' };
   }
   if (approvals.every((a) => a.status === 'approved' || a.status === 'skipped')) {
-    return { tone: 'succeeded', label: 'Approved', approvals };
+    return { ...base, tone: 'succeeded', label: 'Approved' };
   }
-  return { tone: 'neutral', label: approvalStatus(approvals[0]).label, approvals };
+  return { ...base, tone: 'neutral', label: approvalStatus(approvals[0]).label };
 }
 
 /** Short trigger text for a stage that has not deployed yet. */
@@ -516,6 +593,14 @@ export function stageLines(env: ReleaseEnvironment, now = Date.now()): string[] 
   }
   const attempt = lastAttempt(env);
   const by = attempt?.requestedFor?.displayName ?? attempt?.requestedBy?.displayName;
+  if (gatesEvaluating(env)) {
+    const evaluating = [stageGates(env, 'pre'), stageGates(env, 'post')].find((g) => g?.status === 'pending' || g?.status === 'inProgress');
+    const count = evaluating?.names.length ?? 0;
+    return [
+      count ? `${count} gate${count === 1 ? '' : 's'}: ${evaluating?.names.join(', ')}` : 'Checking gates',
+      evaluating?.succeedingSince ? `Succeeding since ${relativeTime(evaluating.succeedingSince, now)}` : `Started ${relativeTime(evaluating?.startedOn, now)}`,
+    ].filter((s) => s && !/ $/.test(s));
+  }
   switch (deploymentKind(env)) {
     case 'notStarted':
       return [stageTriggerShort(env)];
@@ -552,6 +637,198 @@ export function artifactSummary(artifact: ReleaseArtifact): ArtifactSummary {
     branch: branch ? branch.replace(/^refs\/heads\//, '') : undefined,
     url: url && /^https:\/\//i.test(url) ? url : undefined,
   };
+}
+
+// --------------------------------------------------------------- variables
+
+export interface VariableRow {
+  name: string;
+  /** The value, or undefined for a secret. */
+  value?: string;
+  secret: boolean;
+}
+
+export interface VariableSection {
+  title: string;
+  /** "Release", "Stage" or "Variable group", for grouping. */
+  kind: 'release' | 'stage' | 'group';
+  rows: VariableRow[];
+}
+
+function rowsOf(vars: Record<string, { value?: string; isSecret?: boolean } | undefined> | undefined): VariableRow[] {
+  return Object.entries(vars ?? {})
+    .map(([name, v]) => ({ name, value: v?.isSecret ? undefined : (v?.value ?? ''), secret: !!v?.isSecret }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The variables a release was created with, as the web's Variables tab shows
+ * them: release variables, then each stage's, then linked variable groups.
+ * Secrets never have a value (the service does not return them).
+ */
+export function releaseVariables(release: Release): VariableSection[] {
+  const sections: VariableSection[] = [];
+  const add = (title: string, kind: VariableSection['kind'], rows: VariableRow[]) => {
+    if (rows.length) {
+      sections.push({ title, kind, rows });
+    }
+  };
+  add('Release', 'release', rowsOf(release.variables));
+  for (const env of sortedStages(release)) {
+    add(env.name, 'stage', rowsOf(env.variables));
+  }
+  const groups = new Map<number, { name: string; vars: VariableRow[]; scope: string[] }>();
+  const addGroups = (list: Release['variableGroups'], scope: string) => {
+    for (const g of list ?? []) {
+      const known = groups.get(g.id);
+      if (known) {
+        known.scope.push(scope);
+      } else {
+        groups.set(g.id, { name: g.name, vars: rowsOf(g.variables), scope: [scope] });
+      }
+    }
+  };
+  addGroups(release.variableGroups, 'Release');
+  for (const env of sortedStages(release)) {
+    addGroups(env.variableGroups, env.name);
+  }
+  for (const g of groups.values()) {
+    add(`${g.name} (${g.scope.join(', ')})`, 'group', g.vars);
+  }
+  return sections;
+}
+
+// ----------------------------------------------------------------- history
+
+export interface HistoryEvent {
+  when: string;
+  text: string;
+  who?: string;
+  tone: PaletteKey;
+  detail?: string;
+}
+
+const ATTEMPT_RESULT: Record<string, { text: string; tone: PaletteKey } | undefined> = {
+  succeeded: { text: 'deployed', tone: 'succeeded' },
+  partiallySucceeded: { text: 'partially deployed', tone: 'warning' },
+  failed: { text: 'deployment failed', tone: 'failed' },
+};
+
+/**
+ * What happened to a release, newest first, from its own record: creation,
+ * deployment requests and results, approvals and gates, and abandonment.
+ * Edits to the release's definition snapshot are not part of this.
+ */
+export function releaseHistory(release: Release): HistoryEvent[] {
+  const events: HistoryEvent[] = [];
+  events.push({
+    when: release.createdOn,
+    text: `Release created (${releaseReasonLabel(release.reason).toLowerCase()})`,
+    who: release.createdBy?.displayName,
+    tone: 'running',
+    detail: release.description || undefined,
+  });
+  for (const env of sortedStages(release)) {
+    for (const step of env.deploySteps ?? []) {
+      const attempt = step.attempt && step.attempt > 1 ? ` (attempt ${step.attempt})` : '';
+      if (step.queuedOn) {
+        events.push({
+          when: step.queuedOn,
+          text: `${env.name}: deployment requested${attempt}`,
+          who: step.requestedFor?.displayName ?? step.requestedBy?.displayName,
+          tone: 'neutral',
+        });
+      }
+      const result = step.status ? ATTEMPT_RESULT[step.status] : undefined;
+      if (result && step.lastModifiedOn) {
+        events.push({ when: step.lastModifiedOn, text: `${env.name}: ${result.text}${attempt}`, tone: result.tone });
+      }
+      for (const [gates, label] of [
+        [step.preDeploymentGates, 'pre-deployment gates'],
+        [step.postDeploymentGates, 'post-deployment gates'],
+      ] as const) {
+        if (gates?.status === 'succeeded' || gates?.status === 'failed' || gates?.status === 'canceled') {
+          events.push({
+            when: gates.lastModifiedOn ?? gates.stabilizationCompletedOn ?? step.lastModifiedOn ?? '',
+            text: `${env.name}: ${label} ${gates.status}`,
+            tone: gates.status === 'succeeded' ? 'succeeded' : gates.status === 'failed' ? 'failed' : 'neutral',
+          });
+        }
+        for (const ignored of gates?.ignoredGates ?? []) {
+          if (ignored.lastModifiedOn) {
+            events.push({ when: ignored.lastModifiedOn, text: `${env.name}: gate "${ignored.name ?? '?'}" ignored`, tone: 'warning' });
+          }
+        }
+      }
+    }
+    for (const a of [...(env.preDeployApprovals ?? []), ...(env.postDeployApprovals ?? [])]) {
+      if (a.isAutomated) {
+        continue;
+      }
+      const phase = APPROVAL_PHASE[approvalPhase(a)].label.toLowerCase();
+      if (a.status === 'pending') {
+        events.push({ when: a.createdOn ?? '', text: `${env.name}: waiting for ${phase}`, who: a.approver?.displayName, tone: 'attention' });
+      } else if (a.status === 'approved' || a.status === 'rejected' || a.status === 'reassigned' || a.status === 'canceled' || a.status === 'skipped') {
+        events.push({
+          when: a.modifiedOn ?? a.createdOn ?? '',
+          text: `${env.name}: ${phase} ${a.status}`,
+          who: (a.approvedBy ?? a.approver)?.displayName,
+          tone: approvalStatus(a).color,
+          detail: a.comments || undefined,
+        });
+      }
+    }
+  }
+  if (release.status === 'abandoned' && release.modifiedOn) {
+    events.push({ when: release.modifiedOn, text: 'Release abandoned', who: release.modifiedBy?.displayName, tone: 'neutral' });
+  }
+  return events.filter((e) => !Number.isNaN(Date.parse(e.when))).sort((a, b) => Date.parse(b.when) - Date.parse(a.when));
+}
+
+// -------------------------------------------------------------------- logs
+
+export interface DeployTask {
+  phaseId: number;
+  phaseName: string;
+  jobName?: string;
+  task: ReleaseTask;
+}
+
+/** The tasks of a stage's latest deployment, in order, with their phase and job; tasks without a phase id are left out. */
+export function deploymentTasks(env: ReleaseEnvironment): DeployTask[] {
+  const attempt = lastAttempt(env);
+  const out: DeployTask[] = [];
+  const phases = [...(attempt?.releaseDeployPhases ?? [])].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  for (const phase of phases) {
+    if (typeof phase.id !== 'number') {
+      continue;
+    }
+    for (const job of phase.deploymentJobs ?? []) {
+      const tasks = [...(job.tasks ?? [])].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+      for (const task of tasks) {
+        out.push({ phaseId: phase.id, phaseName: phase.name ?? 'Phase', jobName: job.job?.name, task });
+      }
+    }
+  }
+  return out;
+}
+
+/** Palette color for a release task's status. */
+export function taskTone(status: ReleaseTask['status']): PaletteKey {
+  switch (status) {
+    case 'succeeded':
+    case 'success':
+      return 'succeeded';
+    case 'failed':
+    case 'failure':
+      return 'failed';
+    case 'partiallySucceeded':
+      return 'warning';
+    case 'inProgress':
+      return 'running';
+    default:
+      return 'neutral';
+  }
 }
 
 // --------------------------------------------------------------- links
