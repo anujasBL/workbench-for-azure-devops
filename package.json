@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "local",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -761,6 +761,90 @@
         "title": "Open Sprint in Browser",
         "category": "Azure DevOps",
         "icon": "$(link-external)"
+      },
+      {
+        "command": "adoWorkbench.workItems.create",
+        "title": "New Work Item…",
+        "category": "Azure DevOps",
+        "icon": "$(add)"
+      },
+      {
+        "command": "adoWorkbench.workItems.newChild",
+        "title": "New Child Work Item…",
+        "category": "Azure DevOps",
+        "icon": "$(add)"
+      },
+      {
+        "command": "adoWorkbench.workItems.edit",
+        "title": "Edit Work Item Field…",
+        "category": "Azure DevOps",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "adoWorkbench.workItems.editTitle",
+        "title": "Edit Work Item Title…",
+        "category": "Azure DevOps",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "adoWorkbench.workItems.reassign",
+        "title": "Assign Work Item To…",
+        "category": "Azure DevOps",
+        "icon": "$(account)"
+      },
+      {
+        "command": "adoWorkbench.workItems.editTags",
+        "title": "Edit Work Item Tags…",
+        "category": "Azure DevOps",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "adoWorkbench.workItems.setIteration",
+        "title": "Move Work Item to Iteration…",
+        "category": "Azure DevOps",
+        "icon": "$(calendar)"
+      },
+      {
+        "command": "adoWorkbench.workItems.setArea",
+        "title": "Change Work Item Area…",
+        "category": "Azure DevOps",
+        "icon": "$(symbol-namespace)"
+      },
+      {
+        "command": "adoWorkbench.workItems.editDescription",
+        "title": "Edit Work Item Description",
+        "category": "Azure DevOps",
+        "icon": "$(note)"
+      },
+      {
+        "command": "adoWorkbench.workItems.addLink",
+        "title": "Add Work Item Link…",
+        "category": "Azure DevOps",
+        "icon": "$(link)"
+      },
+      {
+        "command": "adoWorkbench.workItems.removeLink",
+        "title": "Remove Work Item Link…",
+        "category": "Azure DevOps",
+        "icon": "$(close)"
+      },
+      {
+        "command": "adoWorkbench.sprint.newWorkItem",
+        "title": "New Work Item in This Sprint…",
+        "category": "Azure DevOps",
+        "icon": "$(add)"
+      },
+      {
+        "command": "adoWorkbench.sprint.groupByPerson",
+        "title": "Group Sprint by Person",
+        "category": "Azure DevOps",
+        "icon": "$(person)"
+      },
+      {
+        "command": "adoWorkbench.sprint.groupByState",
+        "title": "Group Sprint by State",
+        "category": "Azure DevOps",
+        "icon": "$(list-tree)"
       }
     ],
     "menus": {
@@ -948,6 +1032,62 @@
         {
           "command": "adoWorkbench.sprint.showAll",
           "when": "adoWorkbench.state == ready && adoWorkbench.sprint.onlyMine"
+        },
+        {
+          "command": "adoWorkbench.workItems.create",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.newChild",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.edit",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.editTitle",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.reassign",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.editTags",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.setIteration",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.setArea",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.editDescription",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.addLink",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.workItems.removeLink",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.sprint.newWorkItem",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.sprint.groupByPerson",
+          "when": "adoWorkbench.state == ready && adoWorkbench.sprint.groupBy != person"
+        },
+        {
+          "command": "adoWorkbench.sprint.groupByState",
+          "when": "adoWorkbench.state == ready && adoWorkbench.sprint.groupBy == person"
         }
       ],
       "view/title": [
@@ -969,17 +1109,17 @@
         {
           "command": "adoWorkbench.workItems.search",
           "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
-          "group": "navigation@0"
+          "group": "navigation@1"
         },
         {
           "command": "adoWorkbench.workItems.open",
           "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
-          "group": "navigation@1"
+          "group": "navigation@2"
         },
         {
           "command": "adoWorkbench.workItems.refresh",
           "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
-          "group": "navigation@2"
+          "group": "navigation@3"
         },
         {
           "command": "adoWorkbench.releases.create",
@@ -999,32 +1139,52 @@
         {
           "command": "adoWorkbench.sprint.showMine",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && !adoWorkbench.sprint.onlyMine",
-          "group": "navigation@1"
+          "group": "navigation@2"
         },
         {
           "command": "adoWorkbench.sprint.showAll",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && adoWorkbench.sprint.onlyMine",
-          "group": "navigation@1"
+          "group": "navigation@2"
         },
         {
           "command": "adoWorkbench.sprint.selectTeam",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
-          "group": "navigation@2"
+          "group": "navigation@3"
         },
         {
           "command": "adoWorkbench.workItems.search",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
-          "group": "navigation@0"
+          "group": "navigation@1"
         },
         {
           "command": "adoWorkbench.sprint.refresh",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "adoWorkbench.sprint.openInBrowser",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
           "group": "1_open@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.create",
+          "when": "view == adoWorkbench.workItems && adoWorkbench.state == ready",
+          "group": "navigation@0"
+        },
+        {
+          "command": "adoWorkbench.sprint.newWorkItem",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready",
+          "group": "navigation@0"
+        },
+        {
+          "command": "adoWorkbench.sprint.groupByPerson",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && adoWorkbench.sprint.groupBy != person",
+          "group": "2_view@1"
+        },
+        {
+          "command": "adoWorkbench.sprint.groupByState",
+          "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && adoWorkbench.sprint.groupBy == person",
+          "group": "2_view@1"
         }
       ],
       "view/item/context": [
@@ -1102,51 +1262,6 @@
           "command": "adoWorkbench.pipelines.openLogFromTree",
           "when": "view == adoWorkbench.pipelines && viewItem == pipelineRecord:log",
           "group": "inline@1"
-        },
-        {
-          "command": "adoWorkbench.workItems.changeState",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "inline@1"
-        },
-        {
-          "command": "adoWorkbench.workItems.createBranch",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "inline@2"
-        },
-        {
-          "command": "adoWorkbench.workItems.open",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "1_open@1"
-        },
-        {
-          "command": "adoWorkbench.workItems.openInBrowser",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "1_open@2"
-        },
-        {
-          "command": "adoWorkbench.workItems.changeState",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "2_edit@1"
-        },
-        {
-          "command": "adoWorkbench.workItems.addComment",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "2_edit@2"
-        },
-        {
-          "command": "adoWorkbench.workItems.createBranch",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "3_git@1"
-        },
-        {
-          "command": "adoWorkbench.workItems.linkCommit",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "3_git@2"
-        },
-        {
-          "command": "adoWorkbench.workItems.linkPullRequest",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "3_git@3"
         },
         {
           "command": "adoWorkbench.releases.create",
@@ -1249,19 +1364,14 @@
           "group": "2_open@1"
         },
         {
-          "command": "adoWorkbench.workItems.assignToMe",
+          "command": "adoWorkbench.workItems.changeState",
           "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "2_edit@3"
+          "group": "inline@1"
         },
         {
-          "command": "adoWorkbench.workItems.setRemainingWork",
+          "command": "adoWorkbench.workItems.createBranch",
           "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "2_edit@4"
-        },
-        {
-          "command": "adoWorkbench.workItems.setPriority",
-          "when": "view == adoWorkbench.workItems && viewItem == workItem",
-          "group": "2_edit@5"
+          "group": "inline@2"
         },
         {
           "command": "adoWorkbench.workItems.changeState",
@@ -1272,6 +1382,71 @@
           "command": "adoWorkbench.workItems.assignToMe",
           "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
           "group": "inline@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.open",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "1_open@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.openInBrowser",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "1_open@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.changeState",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.assignToMe",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.reassign",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@3"
+        },
+        {
+          "submenu": "adoWorkbench.workItems.editSubmenu",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@4"
+        },
+        {
+          "command": "adoWorkbench.workItems.addComment",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "2_edit@5"
+        },
+        {
+          "command": "adoWorkbench.workItems.newChild",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "3_links@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.addLink",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "3_links@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.removeLink",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "3_links@3"
+        },
+        {
+          "command": "adoWorkbench.workItems.createBranch",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "4_git@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkCommit",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "4_git@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkPullRequest",
+          "when": "view == adoWorkbench.workItems && viewItem == workItem",
+          "group": "4_git@3"
         },
         {
           "command": "adoWorkbench.workItems.open",
@@ -1294,12 +1469,12 @@
           "group": "2_edit@2"
         },
         {
-          "command": "adoWorkbench.workItems.setRemainingWork",
+          "command": "adoWorkbench.workItems.reassign",
           "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
           "group": "2_edit@3"
         },
         {
-          "command": "adoWorkbench.workItems.setPriority",
+          "submenu": "adoWorkbench.workItems.editSubmenu",
           "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
           "group": "2_edit@4"
         },
@@ -1309,9 +1484,34 @@
           "group": "2_edit@5"
         },
         {
+          "command": "adoWorkbench.workItems.newChild",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "3_links@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.addLink",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "3_links@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.removeLink",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "3_links@3"
+        },
+        {
           "command": "adoWorkbench.workItems.createBranch",
           "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
-          "group": "3_git@1"
+          "group": "4_git@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkCommit",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "4_git@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.linkPullRequest",
+          "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
+          "group": "4_git@3"
         }
       ],
       "comments/commentThread/context": [
@@ -1343,6 +1543,36 @@
           "command": "adoWorkbench.pr.create",
           "when": "scmProvider == git && adoWorkbench.state == ready",
           "group": "navigation"
+        }
+      ],
+      "adoWorkbench.workItems.editSubmenu": [
+        {
+          "command": "adoWorkbench.workItems.editTitle",
+          "group": "1_fields@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.setPriority",
+          "group": "1_fields@2"
+        },
+        {
+          "command": "adoWorkbench.workItems.setRemainingWork",
+          "group": "1_fields@3"
+        },
+        {
+          "command": "adoWorkbench.workItems.editTags",
+          "group": "1_fields@4"
+        },
+        {
+          "command": "adoWorkbench.workItems.editDescription",
+          "group": "1_fields@5"
+        },
+        {
+          "command": "adoWorkbench.workItems.setIteration",
+          "group": "2_planning@1"
+        },
+        {
+          "command": "adoWorkbench.workItems.setArea",
+          "group": "2_planning@2"
         }
       ]
     },
@@ -1466,7 +1696,13 @@
           "fontCharacter": "\\E011"
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "adoWorkbench.workItems.editSubmenu",
+        "label": "Edit"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",

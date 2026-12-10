@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { AdoError } from '../api/errors';
 import { WorkItem } from '../api/types';
-import { ConnectionManager } from '../connection';
+import { AdoConnection, ConnectionManager } from '../connection';
 import { log } from '../util/log';
 import {
   assignedToMeWiql,
@@ -49,39 +49,39 @@ function messagePick(label: string): WorkItemPick {
   return { label, alwaysShow: true };
 }
 
+export interface WorkItemPickerOptions {
+  title: string;
+  placeholder?: string;
+  /** Items that cannot be chosen, such as the item being linked from. */
+  excludeIds?: readonly number[];
+  excludedStates: () => readonly string[];
+  openInBrowser: (id: number) => Promise<unknown>;
+}
+
 /**
- * Search Work Items: type an ID (123, #123, AB#123 or a work item link) or
- * words from the title. Before you type, your assigned items are suggested.
- * Read-only: choosing an item opens it.
+ * A quick pick that searches work items by ID (123, #123, AB#123 or a work
+ * item link) or by words from the title, and suggests your assigned items
+ * before you type. Resolves with the chosen id, or undefined when dismissed.
  */
-export async function searchWorkItems(
-  connections: ConnectionManager,
-  handlers: { open: (id: number) => Promise<unknown>; openInBrowser: (id: number) => Promise<unknown> },
-  excludedStates: () => readonly string[],
-): Promise<void> {
-  const conn = connections.connection;
-  if (!conn) {
-    void vscode.window.showInformationMessage('Sign in to Azure DevOps first.');
-    return;
-  }
+export function pickWorkItem(conn: AdoConnection, opts: WorkItemPickerOptions): Promise<number | undefined> {
   const project = conn.repo.project.name;
+  const excluded = new Set(opts.excludeIds ?? []);
   const qp = vscode.window.createQuickPick<WorkItemPick>();
-  qp.title = 'Search Work Items';
-  qp.placeholder = 'Type a work item ID or words from its title';
+  qp.title = opts.title;
+  qp.placeholder = opts.placeholder ?? 'Type a work item ID or words from its title';
   qp.matchOnDescription = true;
 
   let sequence = 0;
   let timer: NodeJS.Timeout | undefined;
   let suggestions: WorkItemPick[] | undefined;
+  const picksOf = (items: WorkItem[]) => items.filter((w) => !excluded.has(w.id)).map((w) => toPick(w, project));
 
   const run = async (text: string) => {
     const mine = ++sequence;
     const search = parseWorkItemSearch(text);
-    if (!search) {
-      if (suggestions) {
-        qp.items = suggestions;
-        return;
-      }
+    if (!search && suggestions) {
+      qp.items = suggestions;
+      return;
     }
     qp.busy = true;
     try {
@@ -89,20 +89,21 @@ export async function searchWorkItems(
       if (search) {
         const result = await conn.client.queryByWiql(workItemSearchWiql(search), MAX_RESULTS);
         const ids = orderSearchIds(idsFromWiql(result), search.id).slice(0, MAX_RESULTS);
-        const items = ids.length ? await conn.client.getWorkItems(ids) : [];
-        picks = items.map((w) => toPick(w, project));
+        picks = picksOf(ids.length ? await conn.client.getWorkItems(ids) : []);
         if (!picks.length) {
-          picks = [messagePick(search.id !== undefined && !search.words.length
-            ? `No work item ${search.id} that you can see`
-            : `No work items in ${project} with a title containing ${search.words.map((w) => `"${w}"`).join(' and ')}`)];
+          picks = [
+            messagePick(
+              search.id !== undefined && !search.words.length
+                ? `No work item ${search.id} that you can see`
+                : `No work items in ${project} with a title containing ${search.words.map((w) => `"${w}"`).join(' and ')}`,
+            ),
+          ];
         }
       } else {
-        const result = await conn.client.queryByWiql(assignedToMeWiql(excludedStates()), SUGGESTIONS);
+        const result = await conn.client.queryByWiql(assignedToMeWiql(opts.excludedStates()), SUGGESTIONS);
         const ids = idsFromWiql(result).slice(0, SUGGESTIONS);
-        const items = ids.length ? await conn.client.getWorkItems(ids) : [];
-        suggestions = items.length
-          ? [{ label: 'Assigned to me', kind: vscode.QuickPickItemKind.Separator }, ...items.map((w) => toPick(w, project))]
-          : [];
+        const mineItems = picksOf(ids.length ? await conn.client.getWorkItems(ids) : []);
+        suggestions = mineItems.length ? [{ label: 'Assigned to me', kind: vscode.QuickPickItemKind.Separator }, ...mineItems] : [];
         picks = suggestions;
       }
       if (mine === sequence) {
@@ -121,34 +122,55 @@ export async function searchWorkItems(
     }
   };
 
-  const disposables: vscode.Disposable[] = [
-    qp.onDidChangeValue((value) => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-      timer = setTimeout(() => void run(value), DEBOUNCE_MS);
-    }),
-    qp.onDidAccept(() => {
-      const picked = qp.selectedItems[0];
-      if (picked?.id !== undefined) {
-        qp.hide();
-        void handlers.open(picked.id);
-      }
-    }),
-    qp.onDidTriggerItemButton((e) => {
-      if (e.item.id !== undefined) {
-        void handlers.openInBrowser(e.item.id);
-      }
-    }),
-    qp.onDidHide(() => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-      sequence++;
-      disposables.forEach((d) => d.dispose());
-      qp.dispose();
-    }),
-  ];
-  qp.show();
-  await run('');
+  return new Promise<number | undefined>((resolve) => {
+    let chosen: number | undefined;
+    const disposables: vscode.Disposable[] = [
+      qp.onDidChangeValue((value) => {
+        if (timer) {
+          clearTimeout(timer);
+        }
+        timer = setTimeout(() => void run(value), DEBOUNCE_MS);
+      }),
+      qp.onDidAccept(() => {
+        const picked = qp.selectedItems[0];
+        if (picked?.id !== undefined) {
+          chosen = picked.id;
+          qp.hide();
+        }
+      }),
+      qp.onDidTriggerItemButton((e) => {
+        if (e.item.id !== undefined) {
+          void opts.openInBrowser(e.item.id);
+        }
+      }),
+      qp.onDidHide(() => {
+        if (timer) {
+          clearTimeout(timer);
+        }
+        sequence++;
+        disposables.forEach((d) => d.dispose());
+        qp.dispose();
+        resolve(chosen);
+      }),
+    ];
+    qp.show();
+    void run('');
+  });
+}
+
+/** Search Work Items: find an item by ID or title and open it. Read-only. */
+export async function searchWorkItems(
+  connections: ConnectionManager,
+  handlers: { open: (id: number) => Promise<unknown>; openInBrowser: (id: number) => Promise<unknown> },
+  excludedStates: () => readonly string[],
+): Promise<void> {
+  const conn = connections.connection;
+  if (!conn) {
+    void vscode.window.showInformationMessage('Sign in to Azure DevOps first.');
+    return;
+  }
+  const id = await pickWorkItem(conn, { title: 'Search Work Items', excludedStates, openInBrowser: handlers.openInBrowser });
+  if (id !== undefined) {
+    await handlers.open(id);
+  }
 }

@@ -3,6 +3,7 @@ import { WorkItem } from '../../src/api/types';
 import {
   chooseTeam,
   dateRange,
+  groupByPerson,
   groupByState,
   idsFromRelations,
   onlyMine,
@@ -72,6 +73,32 @@ describe('sprintModel', () => {
         ['Done', [5]],
       ],
     );
+  });
+
+  it('groups by person: me first, others by name, unassigned last, items by state then priority', () => {
+    const items = toSprintItems(
+      [
+        wi(1, 'Done', { 'System.AssignedTo': { id: 'z', displayName: 'Zoe' } }),
+        wi(2, 'Active', { 'System.AssignedTo': { id: 'me', displayName: 'Me Myself' } }),
+        wi(3, 'New'),
+        wi(4, 'New', { 'System.AssignedTo': { id: 'z', displayName: 'Zoe' }, 'Microsoft.VSTS.Common.Priority': 1 }),
+        wi(5, 'New', { 'System.AssignedTo': { id: 'a', displayName: 'Amir' } }),
+        wi(6, 'Removed', { 'System.AssignedTo': { id: 'a', displayName: 'Amir' } }),
+        wi(7, 'New', { 'System.AssignedTo': { id: 'me', displayName: 'Me Myself' } }),
+      ],
+      new Map(),
+    );
+    const groups = groupByPerson(items, { id: 'me', displayName: 'Me Myself' });
+    assert.deepStrictEqual(
+      groups.map((g) => [g.label, g.person?.isMe, g.items.map((i) => i.id)]),
+      [
+        ['Me Myself', true, [7, 2]],
+        ['Amir', false, [5]],
+        ['Zoe', false, [4, 1]],
+        ['Unassigned', false, [3]],
+      ],
+    );
+    assert.deepStrictEqual(new Set(groups.map((g) => g.key)).size, groups.length, 'keys are unique');
   });
 
   it('filters to my items by id, or by name when there is no id', () => {

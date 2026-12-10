@@ -41,6 +41,8 @@ export class ConnectionManager implements vscode.Disposable {
 
   private readonly disposables: vscode.Disposable[] = [];
   private repoListeners: vscode.Disposable[] = [];
+  /** Per open repository, until connected: remotes load after the repository opens. */
+  private readonly pendingRepoListeners = new Map<string, vscode.Disposable>();
   private git: GitAPI | undefined;
   private _state: ConnectionState = 'loading';
   private _connection: AdoConnection | undefined;
@@ -102,9 +104,35 @@ export class ConnectionManager implements vscode.Disposable {
     }
     const gitExt = ext.isActive ? ext.exports : await ext.activate();
     this.git = gitExt.getAPI(1);
+    const watchUntilConnected = (repo: Repository) => {
+      const key = repo.rootUri.toString();
+      if (this.pendingRepoListeners.has(key)) {
+        return;
+      }
+      // The git extension can report a repository before reading its remotes.
+      // Without this, a folder opened that way stays "no repository" until
+      // some other git event happens.
+      this.pendingRepoListeners.set(
+        key,
+        repo.state.onDidChange(() => {
+          if (this._state === 'noRepo' || this._state === 'loading') {
+            this.scheduleRefresh();
+          }
+        }),
+      );
+    };
+    this.git.repositories.forEach(watchUntilConnected);
     this.disposables.push(
-      this.git.onDidOpenRepository(() => this.scheduleRefresh()),
-      this.git.onDidCloseRepository(() => this.scheduleRefresh()),
+      this.git.onDidOpenRepository((repo) => {
+        watchUntilConnected(repo);
+        this.scheduleRefresh();
+      }),
+      this.git.onDidCloseRepository((repo) => {
+        const key = repo.rootUri.toString();
+        this.pendingRepoListeners.get(key)?.dispose();
+        this.pendingRepoListeners.delete(key);
+        this.scheduleRefresh();
+      }),
       this.git.onDidChangeState(() => this.scheduleRefresh()),
     );
     await this.refresh();
@@ -113,6 +141,7 @@ export class ConnectionManager implements vscode.Disposable {
   dispose(): void {
     clearTimeout(this.refreshTimer);
     this.repoListeners.forEach((d) => d.dispose());
+    this.pendingRepoListeners.forEach((d) => d.dispose());
     this.disposables.forEach((d) => d.dispose());
   }
 

@@ -28,6 +28,11 @@ export class WorkItemActions implements vscode.Disposable {
     this.emitter.dispose();
   }
 
+  /** Tells views and open item panels that a work item changed. */
+  notifyChanged(id: number): void {
+    this.emitter.fire(id);
+  }
+
   webUrl(id: number): string | undefined {
     const conn = this.connections.connection;
     return conn ? `${conn.remote.orgUrl}/${encodeURIComponent(conn.repo.project.name)}/_workitems/edit/${id}` : undefined;

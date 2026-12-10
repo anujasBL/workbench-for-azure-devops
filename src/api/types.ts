@@ -264,6 +264,37 @@ export interface WorkItemComment {
   isDeleted?: boolean;
 }
 
+export interface WorkItemType {
+  name: string;
+  referenceName?: string;
+  description?: string;
+  color?: string;
+  isDisabled?: boolean;
+}
+
+export interface WorkItemTypeCategory {
+  name: string;
+  referenceName: string;
+  defaultWorkItemType?: { name: string };
+  workItemTypes?: Array<{ name: string }>;
+}
+
+/** An area or iteration node (Classification Nodes API). */
+export interface ClassificationNode {
+  id?: number;
+  name: string;
+  structureType?: 'area' | 'iteration';
+  hasChildren?: boolean;
+  path?: string;
+  attributes?: { startDate?: string | null; finishDate?: string | null };
+  children?: ClassificationNode[];
+}
+
+export interface WorkItemTagDefinition {
+  id?: string;
+  name: string;
+}
+
 export type JsonPatchOperation =
   | { op: 'add' | 'replace' | 'test'; path: string; value: unknown }
   | { op: 'remove'; path: string };

@@ -14,6 +14,10 @@ import {
   GitRepository,
   IdentityRefWithVote,
   JsonPatchOperation,
+  ClassificationNode,
+  WorkItemTagDefinition,
+  WorkItemType,
+  WorkItemTypeCategory,
   PullRequestComment,
   QueryHierarchyItem,
   PullRequestStatus,
@@ -478,6 +482,41 @@ export class AdoClient {
       this.p(`wit/workitemtypes/${encodeURIComponent(type)}/states`),
     );
     return res.value ?? [];
+  }
+
+  /**
+   * Creates a work item (Work Items - Create, vso.work_write). Not retried:
+   * a retry after a lost response could create the item twice.
+   */
+  createWorkItem(type: string, operations: JsonPatchOperation[]): Promise<WorkItem> {
+    return this.http.request<WorkItem>(this.p(`wit/workitems/${encodeURIComponent(type)}`), {
+      method: 'POST',
+      body: operations,
+      contentType: 'application/json-patch+json',
+    });
+  }
+
+  /** Work item types of the project's process (vso.work). */
+  async listWorkItemTypes(): Promise<WorkItemType[]> {
+    const res = await this.http.request<{ value: WorkItemType[] } | WorkItemType[]>(this.p('wit/workitemtypes'));
+    return (Array.isArray(res) ? res : res.value) ?? [];
+  }
+
+  /** Categories group types into backlog levels (Epic, Feature, Requirement, Task, Bug, Hidden) (vso.work). */
+  async listWorkItemTypeCategories(): Promise<WorkItemTypeCategory[]> {
+    const res = await this.http.request<{ value: WorkItemTypeCategory[] } | WorkItemTypeCategory[]>(this.p('wit/workitemtypecategories'));
+    return (Array.isArray(res) ? res : res.value) ?? [];
+  }
+
+  /** The project's area or iteration tree (vso.work). */
+  getClassificationTree(group: 'areas' | 'iterations', depth = 10): Promise<ClassificationNode> {
+    return this.http.request<ClassificationNode>(this.p(`wit/classificationnodes/${group}`), { query: { $depth: depth } });
+  }
+
+  /** Tags used in the project (vso.work). */
+  async listTags(): Promise<WorkItemTagDefinition[]> {
+    const res = await this.http.request<{ value: WorkItemTagDefinition[] } | WorkItemTagDefinition[]>(this.p('wit/tags'));
+    return (Array.isArray(res) ? res : res.value) ?? [];
   }
 
   updateWorkItem(id: number, operations: JsonPatchOperation[]): Promise<WorkItem> {

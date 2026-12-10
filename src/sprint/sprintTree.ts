@@ -8,6 +8,7 @@ import { workItemIcon } from '../workitems/workItemModel';
 import {
   chooseTeam,
   dateRange,
+  groupByPerson,
   groupByState,
   hours,
   idsFromRelations,
@@ -47,6 +48,7 @@ export class SprintTreeProvider implements vscode.TreeDataProvider<SprintTreeNod
   private loading: Promise<SprintData | undefined> | undefined;
   private _data: SprintData | undefined;
   private _onlyMine: boolean;
+  private _groupBy: 'state' | 'person';
 
   constructor(
     private readonly connections: ConnectionManager,
@@ -54,6 +56,8 @@ export class SprintTreeProvider implements vscode.TreeDataProvider<SprintTreeNod
   ) {
     this._onlyMine = state.get<boolean>('adoWorkbench.sprint.onlyMine') ?? false;
     void vscode.commands.executeCommand('setContext', 'adoWorkbench.sprint.onlyMine', this._onlyMine);
+    this._groupBy = state.get<'state' | 'person'>('adoWorkbench.sprint.groupBy') === 'person' ? 'person' : 'state';
+    void vscode.commands.executeCommand('setContext', 'adoWorkbench.sprint.groupBy', this._groupBy);
     this.disposables.push(this.emitter, this.dataEmitter, connections.onDidChange(() => this.refresh()));
   }
 
@@ -77,6 +81,13 @@ export class SprintTreeProvider implements vscode.TreeDataProvider<SprintTreeNod
     this.emitter.fire(undefined);
   }
 
+  async setGroupBy(value: 'state' | 'person'): Promise<void> {
+    this._groupBy = value;
+    await this.state.update('adoWorkbench.sprint.groupBy', value);
+    void vscode.commands.executeCommand('setContext', 'adoWorkbench.sprint.groupBy', value);
+    this.emitter.fire(undefined);
+  }
+
   refresh(): void {
     this.loading = undefined;
     this.emitter.fire(undefined);
@@ -92,13 +103,23 @@ export class SprintTreeProvider implements vscode.TreeDataProvider<SprintTreeNod
       case 'group': {
         const g = node.group;
         const item = new vscode.TreeItem(
-          g.label,
+          g.person?.isMe ? `${g.label} (me)` : g.label,
           g.category === 'completed' ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded,
         );
-        item.id = `group:${g.category}`;
-        const remaining = g.items.reduce((sum, i) => sum + (i.remaining ?? 0), 0);
-        item.description = `${g.items.length}${remaining && g.category !== 'completed' ? ` · ${hours(remaining)}` : ''}`;
-        item.iconPath = new vscode.ThemeIcon('circle-filled', new vscode.ThemeColor(colorId(stateKey(g.category))));
+        item.id = `group:${g.key}`;
+        if (g.category) {
+          const remaining = g.items.reduce((sum, i) => sum + (i.remaining ?? 0), 0);
+          item.description = `${g.items.length}${remaining && g.category !== 'completed' ? ` · ${hours(remaining)}` : ''}`;
+          item.iconPath = new vscode.ThemeIcon('circle-filled', new vscode.ThemeColor(colorId(stateKey(g.category))));
+        } else {
+          // Per person: open items and hours left, as a quick look at who has what.
+          const open = g.items.filter((i) => i.category !== 'completed');
+          const remaining = open.reduce((sum, i) => sum + (i.remaining ?? 0), 0);
+          item.description = [`${open.length} open`, remaining ? hours(remaining) : undefined, `${g.items.length - open.length} done`]
+            .filter(Boolean)
+            .join(' · ');
+          item.iconPath = new vscode.ThemeIcon(g.person?.id || g.person?.name ? 'adoWorkbench-person' : 'circle-slash');
+        }
         return item;
       }
       case 'item':
@@ -116,7 +137,7 @@ export class SprintTreeProvider implements vscode.TreeDataProvider<SprintTreeNod
     const item = new vscode.TreeItem(`${s.id} ${s.title}`, vscode.TreeItemCollapsibleState.None);
     item.id = `sprint:${s.id}`;
     const parts = [s.state];
-    if (!this._onlyMine) {
+    if (!this._onlyMine && this._groupBy === 'state') {
       parts.push(s.assignedTo ?? 'Unassigned');
     }
     if (s.remaining !== undefined && s.category !== 'completed') {
@@ -203,7 +224,8 @@ export class SprintTreeProvider implements vscode.TreeDataProvider<SprintTreeNod
     if (items.length === 0) {
       return [{ kind: 'message', icon: 'info', text: this._onlyMine ? 'Nothing in this sprint is assigned to you' : 'This sprint is empty' }];
     }
-    return groupByState(items).map((group) => ({ kind: 'group', group }));
+    const groups = this._groupBy === 'person' ? groupByPerson(items, me) : groupByState(items);
+    return groups.map((group) => ({ kind: 'group', group }));
   }
 
   private async load(): Promise<SprintData | undefined> {

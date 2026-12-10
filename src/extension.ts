@@ -28,7 +28,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const pipelines = registerPipelines(context, connections);
   const releases = registerReleases(context, connections);
   const workItems = registerWorkItems(context, connections);
-  registerSprint(context, connections, workItems.actions);
+  registerSprint(context, connections, workItems.actions, workItems.editor);
   registerNotifications(context, connections, {
     pullRequests: pullRequests.view,
     pipelines: pipelines.view,

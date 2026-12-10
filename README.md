@@ -216,6 +216,32 @@ From the item view, the tree's context menu, or the Command Palette you can:
 - **Link Pull Request**: pick an active pull request in this repository.
 - **Open in Browser**
 
+### Create work items
+
+- **New Work Item…** (the + icon on the Work Items view title) asks for the type and title. Types are listed in backlog order (Epic, Feature, Story, Task, Bug, then others); types you can't create, such as code review requests and test plans, are left out.
+- **New Child Work Item…** (right-click an item, or **New Child** in the item view) creates an item under it. The usual child type is suggested first (a Feature under an Epic, a Story under a Feature, a Task under a Story or Bug). The new item gets the parent link and the parent's area and iteration.
+- **New Work Item in This Sprint…** (the + icon on the Sprint view title) puts it in the current sprint.
+- Before it's created you can choose to assign it to yourself, add it to the sprint, and open it afterwards.
+
+### Edit work items
+
+Right-click an item and choose **Edit**, or use the item view: click the title's pencil, the assignee, the area or the iteration, or **Edit ▾**.
+
+- **Title** (up to 255 characters).
+- **Assign To…**: anyone in your teams, yourself, nobody, or someone else by their sign-in email.
+- **State**, **Priority** and **Remaining Work**.
+- **Tags**: tick to add, untick to remove, or type a new tag.
+- **Iteration**: the current sprint first, then upcoming ones, then the backlog and past sprints.
+- **Area**.
+- **Description**: edited as plain text in the item view. If the description has formatting (links, lists, images, bold), you're warned that saving replaces it with plain text; edit those in the browser to keep the formatting.
+
+Every edit is rejected if someone else changed the item since it was loaded, so nobody's change is overwritten.
+
+### Link work items
+
+- **Add Link…** (right-click an item, or **Add Link** in the item view's Related work card): choose **Parent**, **Child**, **Related**, **Predecessor**, **Successor**, **Duplicate** or **Duplicate of**, then find the other item by ID or title. An item has only one parent; if it already has one, you're asked before it is replaced.
+- **Remove Link…**: pick one or more links to other work items. The linked items themselves are not changed.
+
 ## Sprint
 
 The **Sprint** view shows your team's current iteration, grouped like a taskboard: **To do**, **In progress**, **Resolved** and **Done** (collapsed). Each group shows its item count and remaining hours. Each item shows its state, who it's assigned to and its remaining work; hover for its parent and priority.
@@ -223,8 +249,10 @@ The **Sprint** view shows your team's current iteration, grouped like a taskboar
 The line above the list shows the team, the sprint dates, working days left, how many items are done and the total remaining work.
 
 - **Show only my items / Show all items** (the person icon in the view title).
+- **Group by Person / Group by State** (in the view's **…** menu): see who has what. Each person shows their open items, remaining hours and done items; you're first and unassigned work is last.
+- **New Work Item in This Sprint…** (the + icon).
 - **Select Team…**: by default the view uses your team, or the project's default team if you are in several. You can pick any team in the project.
-- On an item: **Change State**, **Assign to Me**, **Set Remaining Work…**, **Set Priority…**, **Comment**, **Create Branch**, **Open**, **Open in Browser**. Edits are rejected if someone else changed the item since it was loaded. **Assign to Me**, **Set Remaining Work…** and **Set Priority…** are also on items in the Work Items view.
+- On an item: the same actions as in the Work Items view: **Change State** and **Assign to Me** (also as buttons on the item), **Assign To…**, **Edit**, **Comment**, **New Child Work Item…**, **Add Link…**, **Remove Link…**, **Create Branch**, **Open** and **Open in Browser**. Edits are rejected if someone else changed the item since it was loaded.
 - **Open Sprint in Browser** (in the view's **…** menu) opens the taskboard.
 
 Drag-and-drop between columns is out of scope; use **Change State**.

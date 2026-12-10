@@ -6,10 +6,28 @@ import { stateCategory, stateKey, workItemTypeKey } from '../util/adoTheme';
 import { escapeHtml, nonce, sanitizeHtml, WEBVIEW_COMMON_SCRIPT } from '../util/html';
 import { avatar, BASE_CSS, ICONS, stateLabel } from '../util/webviewStyle';
 import { WorkItemActions } from './workItemActions';
+import { WorkItemEditor } from './workItemEditor';
+import { htmlToPlainText, hasRichFormatting, workItemLinks } from './workItemEditModel';
 import { field, summarizeLinks } from './workItemModel';
+
+/** Buttons that run a work item command on this item. */
+const ITEM_COMMANDS = {
+  edit: 'adoWorkbench.workItems.edit',
+  editTitle: 'adoWorkbench.workItems.editTitle',
+  reassign: 'adoWorkbench.workItems.reassign',
+  editTags: 'adoWorkbench.workItems.editTags',
+  setIteration: 'adoWorkbench.workItems.setIteration',
+  setArea: 'adoWorkbench.workItems.setArea',
+  addLink: 'adoWorkbench.workItems.addLink',
+  removeLink: 'adoWorkbench.workItems.removeLink',
+  newChild: 'adoWorkbench.workItems.newChild',
+} as const;
+type ItemCommand = keyof typeof ITEM_COMMANDS;
 
 type Message =
   | { type: 'changeState' | 'createBranch' | 'linkCommit' | 'linkPullRequest' | 'browser' | 'refresh' }
+  | { type: ItemCommand }
+  | { type: 'saveDescription'; text: string }
   | { type: 'comment'; text: string }
   | { type: 'openWorkItem'; id: number };
 
@@ -28,6 +46,10 @@ const RICH_FIELDS: Array<[string, string]> = [
 export class WorkItemPanelManager implements vscode.Disposable {
   private readonly panels = new Map<number, vscode.WebviewPanel>();
   private readonly disposables: vscode.Disposable[] = [];
+  /** Items whose view should open with the description editor showing. */
+  private readonly editDescriptionOnLoad = new Set<number>();
+  /** Set after construction; the editor opens items through this manager. */
+  editor?: WorkItemEditor;
 
   constructor(
     private readonly connections: ConnectionManager,
@@ -49,6 +71,12 @@ export class WorkItemPanelManager implements vscode.Disposable {
   dispose(): void {
     this.panels.forEach((p) => p.dispose());
     this.disposables.forEach((d) => d.dispose());
+  }
+
+  /** Opens the item with its description in edit mode. */
+  async editDescription(id: number): Promise<void> {
+    this.editDescriptionOnLoad.add(id);
+    await this.open(id);
   }
 
   async open(id: number): Promise<void> {
@@ -98,7 +126,8 @@ export class WorkItemPanelManager implements vscode.Disposable {
         return; // closed while loading
       }
       panel.title = `${field(item, 'System.WorkItemType')} ${id}: ${field(item, 'System.Title')}`;
-      panel.webview.html = shell(panel.webview, render(item, comments));
+      const editing = this.editDescriptionOnLoad.delete(id);
+      panel.webview.html = shell(panel.webview, render(item, comments, editing));
     } catch (e) {
       if (this.panels.get(id) === panel) {
         panel.webview.html = shell(panel.webview, `<p class="error">Could not load work item ${id}.</p>`);
@@ -121,6 +150,17 @@ export class WorkItemPanelManager implements vscode.Disposable {
         return this.actions.openInBrowser(id);
       case 'refresh':
         return this.load(id);
+      case 'edit':
+      case 'editTitle':
+      case 'reassign':
+      case 'editTags':
+      case 'setIteration':
+      case 'setArea':
+      case 'addLink':
+      case 'removeLink':
+      case 'newChild':
+        await vscode.commands.executeCommand(ITEM_COMMANDS[m.type], id);
+        return;
       case 'comment': {
         if (typeof m.text !== 'string') {
           return;
@@ -129,6 +169,16 @@ export class WorkItemPanelManager implements vscode.Disposable {
         if (!ok) {
           // Give the text back so nothing the user typed is lost.
           void this.panels.get(id)?.webview.postMessage({ type: 'restoreDraft', id: 'new-comment', text: m.text });
+        }
+        return;
+      }
+      case 'saveDescription': {
+        if (typeof m.text !== 'string' || !this.editor) {
+          return;
+        }
+        const ok = await this.editor.saveDescription(id, m.text);
+        if (!ok) {
+          void this.panels.get(id)?.webview.postMessage({ type: 'restoreDraft', id: 'description-edit', text: m.text });
         }
         return;
       }
@@ -141,7 +191,7 @@ export class WorkItemPanelManager implements vscode.Disposable {
   }
 }
 
-function render(item: WorkItem, comments: WorkItemComment[]): string {
+function render(item: WorkItem, comments: WorkItemComment[], editDescription = false): string {
   const type = field(item, 'System.WorkItemType');
   const typeKey = workItemTypeKey(type);
   const state = field(item, 'System.State');
@@ -167,12 +217,24 @@ function render(item: WorkItem, comments: WorkItemComment[]): string {
     .map((t) => t.trim())
     .filter(Boolean);
 
-  const sections = RICH_FIELDS.filter(([name]) => field(item, name).trim())
-    .map(
-      ([name, label]) =>
-        `<section class="card"><h2>${escapeHtml(label)}</h2><div class="rich untrusted">${sanitizeHtml(field(item, name))}</div></section>`,
-    )
-    .join('');
+  const description = field(item, 'System.Description');
+  const descriptionEditor = `<div id="description-form" class="description-form"${editDescription ? '' : ' hidden'}>
+      ${hasRichFormatting(description) ? '<p class="muted warn">This description has formatting (links, lists, images or bold text). Saving here replaces it with plain text; edit it in the browser to keep the formatting.</p>' : ''}
+      <textarea id="description-edit" data-draft rows="10">${escapeHtml(htmlToPlainText(description))}</textarea>
+      <div class="row"><button data-action="saveDescription" data-restore class="primary">${ICONS.check}Save</button><button data-action="cancelDescription">Cancel</button></div>
+    </div>`;
+  const descriptionCard = `<section class="card"><h2>Description <button class="link-button" data-action="editDescription" title="Edit the description as plain text">${ICONS.edit}Edit</button></h2>
+      <div id="description-view"${editDescription ? ' hidden' : ''}>${description.trim() ? `<div class="rich untrusted">${sanitizeHtml(description)}</div>` : '<p class="muted">No description.</p>'}</div>
+      ${descriptionEditor}
+    </section>`;
+  const sections =
+    descriptionCard +
+    RICH_FIELDS.filter(([name]) => name !== 'System.Description' && field(item, name).trim())
+      .map(
+        ([name, label]) =>
+          `<section class="card"><h2>${escapeHtml(label)}</h2><div class="rich untrusted">${sanitizeHtml(field(item, name))}</div></section>`,
+      )
+      .join('');
 
   const links = summarizeLinks(item);
   const linkRows = [
@@ -200,18 +262,20 @@ function render(item: WorkItem, comments: WorkItemComment[]): string {
   return `
     <header class="wi-header tone-${typeKey}">
       <div class="wi-type">${escapeHtml(type.toUpperCase())} ${item.id}</div>
-      <h1>${escapeHtml(field(item, 'System.Title'))}</h1>
+      <h1>${escapeHtml(field(item, 'System.Title'))} <button class="icon-button" data-action="editTitle" title="Edit title">${ICONS.edit}</button></h1>
       <div class="wi-meta">
-        <span class="person">${assigned ? avatar(assigned, { small: true }) : '<span class="avatar small unassigned">?</span>'}${escapeHtml(
+        <button class="person plain-button" data-action="reassign" title="Assign to someone">${assigned ? avatar(assigned, { small: true }) : '<span class="avatar small unassigned">?</span>'}${escapeHtml(
           assigned || 'Unassigned',
-        )}</span>
+        )} ▾</button>
         <span class="meta-item"><span class="muted">State</span> ${stateLabel(state || 'Unknown', stateTone)}</span>
-        ${field(item, 'System.AreaPath') ? `<span class="meta-item"><span class="muted">Area</span> ${escapeHtml(field(item, 'System.AreaPath'))}</span>` : ''}
-        ${field(item, 'System.IterationPath') ? `<span class="meta-item"><span class="muted">Iteration</span> ${escapeHtml(field(item, 'System.IterationPath'))}</span>` : ''}
+        <button class="meta-item plain-button" data-action="setArea" title="Change area"><span class="muted">Area</span> ${escapeHtml(field(item, 'System.AreaPath') || 'none')} ▾</button>
+        <button class="meta-item plain-button" data-action="setIteration" title="Change iteration"><span class="muted">Iteration</span> ${escapeHtml(field(item, 'System.IterationPath') || 'none')} ▾</button>
       </div>
     </header>
     <div class="toolbar">
       <button data-action="changeState" class="state-button tone-${stateTone}" title="Change state"><span class="dot"></span>${escapeHtml(state || 'State')} ▾</button>
+      <button data-action="edit" title="Edit a field">${ICONS.edit}Edit ▾</button>
+      <button data-action="newChild" title="Create a work item under this one">${ICONS.plus}New Child</button>
       <span class="sep"></span>
       <button data-action="createBranch">${ICONS.branch}Create Branch</button>
       <button data-action="linkCommit">${ICONS.link}Link Commit</button>
@@ -230,10 +294,14 @@ function render(item: WorkItem, comments: WorkItemComment[]): string {
       </main>
       <aside>
         <section class="card"><h2>Details</h2>${detailsHtml || '<p class="muted">No details.</p>'}</section>
-        ${tags.length ? `<section class="card"><h2>Tags</h2>${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</section>` : ''}
+        <section class="card"><h2>Tags <button class="link-button" data-action="editTags">${ICONS.edit}Edit</button></h2>${
+          tags.length ? tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('') : '<p class="muted">No tags.</p>'
+        }</section>
         <section class="card"><h2>Related work</h2>${
           linkRows.length ? `<ul class="plain related">${linkRows.join('')}</ul>` : '<p class="muted">No links.</p>'
-        }</section>
+        }<div class="row"><button data-action="addLink">${ICONS.link}Add Link</button>${
+          workItemLinks(item).length ? `<button data-action="removeLink">${ICONS.close}Remove Link</button>` : ''
+        }</div></section>
       </aside>
     </div>`;
 }
@@ -264,11 +332,25 @@ const CSS = `${BASE_CSS}
 .state-button .dot { background: var(--tone); }
 .field { margin-bottom: 10px; } .field .label { font-size: 0.8em; color: var(--vscode-descriptionForeground); } .field .value { word-break: break-word; }
 .related .icon { color: var(--vscode-descriptionForeground); }
+.plain-button { background: none; border: none; color: inherit; padding: 2px 4px; margin: 0 -4px; cursor: pointer; font: inherit; border-radius: var(--ado-radius); }
+.plain-button:hover, .icon-button:hover, .link-button:hover { background: var(--vscode-toolbar-hoverBackground); }
+.icon-button, .link-button { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; padding: 2px 4px; font: inherit; font-size: 0.75rem; font-weight: normal; vertical-align: middle; border-radius: var(--ado-radius); }
+.wi-header h1 .icon-button { opacity: 0.6; } .wi-header h1:hover .icon-button { opacity: 1; }
+h2 .link-button { float: right; }
+.description-form textarea { width: 100%; box-sizing: border-box; font-family: inherit; }
+.description-form .warn { color: var(--ado-warning, inherit); }
+.row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .new-comment { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-bottom: 8px; }
 `;
 
 const SCRIPT = `${WEBVIEW_COMMON_SCRIPT}
-const SIMPLE = ['changeState', 'createBranch', 'linkCommit', 'linkPullRequest', 'browser', 'refresh'];
+const SIMPLE = ['changeState', 'createBranch', 'linkCommit', 'linkPullRequest', 'browser', 'refresh',
+  'edit', 'editTitle', 'reassign', 'editTags', 'setIteration', 'setArea', 'addLink', 'removeLink', 'newChild'];
+function showDescriptionEditor(on) {
+  const view = document.getElementById('description-view');
+  const form = document.getElementById('description-form');
+  if (view && form) { view.hidden = on; form.hidden = !on; if (on) { document.getElementById('description-edit').focus(); } }
+}
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
   // Content from Azure DevOps lives in .untrusted and can never trigger actions.
@@ -278,6 +360,14 @@ document.addEventListener('click', (ev) => {
   if (action === 'comment') {
     const text = takeDraft('new-comment');
     if (text) { el.disabled = true; vscode.postMessage({ type: 'comment', text }); }
+  } else if (action === 'editDescription') {
+    showDescriptionEditor(true);
+  } else if (action === 'cancelDescription') {
+    delete state.drafts['description-edit']; saveDrafts();
+    showDescriptionEditor(false);
+  } else if (action === 'saveDescription') {
+    const box = input('description-edit');
+    if (box) { el.disabled = true; delete state.drafts['description-edit']; saveDrafts(); vscode.postMessage({ type: 'saveDescription', text: box.value }); }
   } else if (action === 'openWorkItem') {
     vscode.postMessage({ type: 'openWorkItem', id: Number(el.dataset.id) });
   } else if (SIMPLE.includes(action)) {

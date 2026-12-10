@@ -2,13 +2,19 @@ import * as vscode from 'vscode';
 import { ConnectionManager } from '../connection';
 import { showError } from '../util/errors';
 import { WorkItemActions } from '../workitems/workItemActions';
+import { WorkItemEditor } from '../workitems/workItemEditor';
 import { SprintTreeProvider } from './sprintTree';
 
 const VIEW_ID = 'adoWorkbench.sprint';
 /** Reload when the view is shown again after this long. */
 const STALE_MS = 2 * 60_000;
 
-export function registerSprint(context: vscode.ExtensionContext, connections: ConnectionManager, actions: WorkItemActions): void {
+export function registerSprint(
+  context: vscode.ExtensionContext,
+  connections: ConnectionManager,
+  actions: WorkItemActions,
+  editor: WorkItemEditor,
+): void {
   const tree = new SprintTreeProvider(connections, context.workspaceState);
   const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: tree, showCollapseAll: true });
 
@@ -34,6 +40,12 @@ export function registerSprint(context: vscode.ExtensionContext, connections: Co
     vscode.commands.registerCommand('adoWorkbench.sprint.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('adoWorkbench.sprint.showMine', () => tree.setOnlyMine(true)),
     vscode.commands.registerCommand('adoWorkbench.sprint.showAll', () => tree.setOnlyMine(false)),
+    vscode.commands.registerCommand('adoWorkbench.sprint.groupByPerson', () => tree.setGroupBy('person')),
+    vscode.commands.registerCommand('adoWorkbench.sprint.groupByState', () => tree.setGroupBy('state')),
+    vscode.commands.registerCommand('adoWorkbench.sprint.newWorkItem', () => {
+      const iteration = tree.data?.iteration;
+      return editor.create(iteration?.path ? { iterationPath: iteration.path, iterationName: iteration.name } : {});
+    }),
 
     vscode.commands.registerCommand('adoWorkbench.sprint.selectTeam', async () => {
       const conn = connections.connection;

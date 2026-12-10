@@ -25,7 +25,12 @@ export interface SprintItem {
 }
 
 export interface SprintGroup {
-  category: StateCategory;
+  /** Unique among the groups of one view: the state category or "person:<id>". */
+  key: string;
+  /** Set when grouped by state. */
+  category?: StateCategory;
+  /** Set when grouped by person. */
+  person?: { id?: string; name?: string; isMe: boolean };
   label: string;
   items: SprintItem[];
 }
@@ -116,8 +121,42 @@ export function groupByState(items: readonly SprintItem[]): SprintGroup[] {
       .filter((i) => i.category === category)
       .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99) || a.id - b.id);
     if (list.length) {
-      groups.push({ category, label: GROUP_LABEL[category], items: list });
+      groups.push({ key: category, category, label: GROUP_LABEL[category], items: list });
     }
+  }
+  return groups;
+}
+
+/**
+ * Groups by who the work is assigned to: you first, then others by name,
+ * then unassigned work. Within a person, items go by state (to do first),
+ * then priority. Removed items are left out.
+ */
+export function groupByPerson(items: readonly SprintItem[], me: { id: string; displayName: string }): SprintGroup[] {
+  const byKey = new Map<string, SprintGroup>();
+  for (const i of items) {
+    if (i.category === 'removed') {
+      continue;
+    }
+    const isMe = i.assignedToId ? i.assignedToId === me.id : !!i.assignedTo && i.assignedTo === me.displayName;
+    const key = i.assignedToId ?? i.assignedTo ?? '';
+    let g = byKey.get(key);
+    if (!g) {
+      g = {
+        key: `person:${key || 'unassigned'}`,
+        person: key ? { id: i.assignedToId, name: i.assignedTo, isMe } : { isMe: false },
+        label: key ? i.assignedTo ?? key : 'Unassigned',
+        items: [],
+      };
+      byKey.set(key, g);
+    }
+    g.items.push(i);
+  }
+  const rank = (g: SprintGroup) => (g.person?.isMe ? 0 : g.person?.name || g.person?.id ? 1 : 2);
+  const order = (c: StateCategory) => GROUP_ORDER.indexOf(c);
+  const groups = [...byKey.values()].sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+  for (const g of groups) {
+    g.items.sort((a, b) => order(a.category) - order(b.category) || (a.priority ?? 99) - (b.priority ?? 99) || a.id - b.id);
   }
   return groups;
 }
