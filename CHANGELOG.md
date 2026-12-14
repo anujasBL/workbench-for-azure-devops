@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+2026-12-14
+
+- **Related work in the item view**: linked work items are listed by link type (Parent, Child, Related, …) with their type color, ID, title and state. Click one to open it. Previously the view only counted children and related items.
+
 ## 0.9.0
 2026-12-10
 

@@ -243,7 +243,9 @@ The **Work Items** view shows:
 
 Search only reads; it doesn't change anything.
 
-Click an item to open it. The item view shows its fields, description, repro steps and acceptance criteria, a summary of its links, and its discussion.
+Click an item to open it. The item view shows its fields, description, repro steps and acceptance criteria, its related work, and its discussion.
+
+**Related work** lists the linked work items by link type (Parent, Child, Related, Predecessor, and so on), each with its type color, ID, title and state. Hover for the full title and the assignee. Click one to open it in its own view. Linked pull requests, commits and branches are counted below the list.
 
 From the item view, the tree's context menu, or the Command Palette you can:
 

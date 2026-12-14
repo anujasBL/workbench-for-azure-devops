@@ -17,6 +17,7 @@ import {
   parentLink,
   parseTags,
   peopleFromTeams,
+  relatedWorkGroups,
   removeLinkOps,
   sameTags,
   setFieldOps,
@@ -92,6 +93,36 @@ describe('workItemEditModel', () => {
         'remove /relations/3',
         'add /relations/-',
       ]);
+    });
+
+    it('groups related work by link type in the Azure DevOps order, keeping items that could not be loaded', () => {
+      const url = (id: number) => `${ORG}/_apis/wit/workItems/${id}`;
+      const w = item([
+        { rel: 'System.LinkTypes.Related', url: url(5) },
+        { rel: 'Microsoft.VSTS.Common.TestedBy-Forward', url: url(9) },
+        { rel: 'System.LinkTypes.Hierarchy-Forward', url: url(3) },
+        { rel: 'ArtifactLink', url: 'vstfs:///Git/Commit/x' },
+        { rel: 'System.LinkTypes.Hierarchy-Forward', url: url(4) },
+        { rel: 'System.LinkTypes.Hierarchy-Forward', url: url(3) },
+        { rel: 'System.LinkTypes.Hierarchy-Reverse', url: url(1) },
+      ]);
+      const loaded: WorkItem[] = [1, 3, 5, 9].map((id) => ({ id, rev: 1, fields: { 'System.Title': `Item ${id}` } }));
+      assert.deepStrictEqual(
+        relatedWorkGroups(w, loaded).map((g) => [g.label, g.items.map((i) => [i.id, i.item?.fields['System.Title'] ?? null])]),
+        [
+          ['Parent', [[1, 'Item 1']]],
+          [
+            'Child',
+            [
+              [3, 'Item 3'],
+              [4, null],
+            ],
+          ],
+          ['Related', [[5, 'Item 5']]],
+          ['Microsoft.VSTS.Common.TestedBy-Forward', [[9, 'Item 9']]],
+        ],
+      );
+      assert.deepStrictEqual(relatedWorkGroups(item([]), []), []);
     });
 
     it('removes links from the highest index down, since each removal shifts the rest', () => {

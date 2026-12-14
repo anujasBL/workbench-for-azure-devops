@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "local",
   "icon": "media/icon.png",
   "galleryBanner": {

@@ -7,7 +7,8 @@ import { escapeHtml, nonce, sanitizeHtml, WEBVIEW_COMMON_SCRIPT } from '../util/
 import { avatar, BASE_CSS, ICONS, stateLabel } from '../util/webviewStyle';
 import { WorkItemActions } from './workItemActions';
 import { WorkItemEditor } from './workItemEditor';
-import { htmlToPlainText, hasRichFormatting, workItemLinks } from './workItemEditModel';
+import { log } from '../util/log';
+import { htmlToPlainText, hasRichFormatting, relatedWorkGroups, workItemLinks } from './workItemEditModel';
 import { field, summarizeLinks } from './workItemModel';
 
 /** Buttons that run a work item command on this item. */
@@ -122,12 +123,20 @@ export class WorkItemPanelManager implements vscode.Disposable {
           return [] as WorkItemComment[];
         }),
       ]);
+      // Titles and states of linked items; without them the links still show, by id.
+      const linkedIds = workItemLinks(item).map((l) => l.id);
+      const linked = linkedIds.length
+        ? await conn.client.getWorkItems(linkedIds).catch((e) => {
+            log.warn(`Could not load the work items linked to ${id}: ${e instanceof Error ? e.message : String(e)}`);
+            return [] as WorkItem[];
+          })
+        : [];
       if (this.panels.get(id) !== panel) {
         return; // closed while loading
       }
       panel.title = `${field(item, 'System.WorkItemType')} ${id}: ${field(item, 'System.Title')}`;
       const editing = this.editDescriptionOnLoad.delete(id);
-      panel.webview.html = shell(panel.webview, render(item, comments, editing));
+      panel.webview.html = shell(panel.webview, render(item, comments, editing, linked));
     } catch (e) {
       if (this.panels.get(id) === panel) {
         panel.webview.html = shell(panel.webview, `<p class="error">Could not load work item ${id}.</p>`);
@@ -191,7 +200,37 @@ export class WorkItemPanelManager implements vscode.Disposable {
   }
 }
 
-function render(item: WorkItem, comments: WorkItemComment[], editDescription = false): string {
+/** Rows shown per link type before "and N more". */
+const RELATED_LIMIT = 50;
+
+/** Linked work items by link type, each a row that opens the item. */
+function relatedWorkHtml(item: WorkItem, linked: WorkItem[]): string {
+  return relatedWorkGroups(item, linked)
+    .map((group) => {
+      const rows = group.items.slice(0, RELATED_LIMIT).map(({ id, item: target }) => {
+        if (!target) {
+          return `<li><button class="related-item" data-action="openWorkItem" data-id="${id}" title="Open work item ${id}"><span class="wi-bar tone-neutral"></span><span class="wi-id">${id}</span><span class="muted ellipsis">Not available</span></button></li>`;
+        }
+        const type = field(target, 'System.WorkItemType');
+        const title = field(target, 'System.Title');
+        const state = field(target, 'System.State');
+        const assigned = field(target, 'System.AssignedTo');
+        const tooltip = [`${type} ${id}: ${title}`, state && `State: ${state}`, assigned && `Assigned to ${assigned}`].filter(Boolean).join('\n');
+        return `<li><button class="related-item" data-action="openWorkItem" data-id="${id}" title="${escapeHtml(tooltip)}"><span class="wi-bar tone-${workItemTypeKey(
+          type,
+        )}"></span><span class="wi-id">${id}</span><span class="ellipsis wi-title">${escapeHtml(title)}</span>${
+          state ? stateLabel(state, stateKey(stateCategory(state))) : ''
+        }</button></li>`;
+      });
+      const more = group.items.length - RELATED_LIMIT;
+      return `<div class="related-group"><div class="related-label muted">${escapeHtml(group.label)} <span class="count">(${group.items.length})</span></div><ul class="plain">${rows.join(
+        '',
+      )}</ul>${more > 0 ? `<p class="muted small-text">and ${more} more; open in the browser to see them all.</p>` : ''}</div>`;
+    })
+    .join('');
+}
+
+export function render(item: WorkItem, comments: WorkItemComment[], editDescription = false, linked: WorkItem[] = []): string {
   const type = field(item, 'System.WorkItemType');
   const typeKey = workItemTypeKey(type);
   const state = field(item, 'System.State');
@@ -237,10 +276,8 @@ function render(item: WorkItem, comments: WorkItemComment[], editDescription = f
       .join('');
 
   const links = summarizeLinks(item);
+  const relatedWork = relatedWorkHtml(item, linked);
   const linkRows = [
-    links.parent ? `<li>${ICONS.link}<span>Parent <a href="#" data-action="openWorkItem" data-id="${links.parent}">${links.parent}</a></span></li>` : '',
-    links.children ? `<li>${ICONS.link}<span>${links.children} child item${links.children > 1 ? 's' : ''}</span></li>` : '',
-    links.related ? `<li>${ICONS.link}<span>${links.related} related</span></li>` : '',
     links.pullRequests ? `<li>${ICONS.merge}<span>${links.pullRequests} pull request${links.pullRequests > 1 ? 's' : ''}</span></li>` : '',
     links.commits ? `<li>${ICONS.file}<span>${links.commits} commit${links.commits > 1 ? 's' : ''}</span></li>` : '',
     links.branches ? `<li>${ICONS.branch}<span>${links.branches} branch${links.branches > 1 ? 'es' : ''}</span></li>` : '',
@@ -297,16 +334,16 @@ function render(item: WorkItem, comments: WorkItemComment[], editDescription = f
         <section class="card"><h2>Tags <button class="link-button" data-action="editTags">${ICONS.edit}Edit</button></h2>${
           tags.length ? tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('') : '<p class="muted">No tags.</p>'
         }</section>
-        <section class="card"><h2>Related work</h2>${
-          linkRows.length ? `<ul class="plain related">${linkRows.join('')}</ul>` : '<p class="muted">No links.</p>'
-        }<div class="row"><button data-action="addLink">${ICONS.link}Add Link</button>${
+        <section class="card"><h2>Related work</h2>${relatedWork}${
+          linkRows.length ? `<ul class="plain related">${linkRows.join('')}</ul>` : ''
+        }${relatedWork || linkRows.length ? '' : '<p class="muted">No links.</p>'}<div class="row"><button data-action="addLink">${ICONS.link}Add Link</button>${
           workItemLinks(item).length ? `<button data-action="removeLink">${ICONS.close}Remove Link</button>` : ''
         }</div></section>
       </aside>
     </div>`;
 }
 
-function shell(webview: vscode.Webview, body: string): string {
+export function shell(webview: Pick<vscode.Webview, 'cspSource'>, body: string): string {
   const n = nonce();
   const csp = [
     "default-src 'none'",
@@ -332,6 +369,15 @@ const CSS = `${BASE_CSS}
 .state-button .dot { background: var(--tone); }
 .field { margin-bottom: 10px; } .field .label { font-size: 0.8em; color: var(--vscode-descriptionForeground); } .field .value { word-break: break-word; }
 .related .icon { color: var(--vscode-descriptionForeground); }
+.related-group { margin-bottom: 10px; }
+.related-label { font-size: 0.8em; margin-bottom: 2px; }
+button.related-item { display: flex; align-items: center; gap: 6px; width: calc(100% + 8px); margin: 0 -4px; padding: 3px 4px; background: none; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--ado-radius); min-width: 0; }
+button.related-item:hover { background: var(--vscode-list-hoverBackground); }
+.related-item .wi-bar { flex: none; width: 3px; align-self: stretch; background: var(--tone); border-radius: 1px; }
+.related-item .wi-id { flex: none; color: var(--vscode-textLink-foreground); }
+.related-item .wi-title { flex: 1; min-width: 0; }
+.related-item .state { flex: none; font-size: 0.85em; }
+.small-text { font-size: 0.85em; }
 .plain-button { background: none; border: none; color: inherit; padding: 2px 4px; margin: 0 -4px; cursor: pointer; font: inherit; border-radius: var(--ado-radius); }
 .plain-button:hover, .icon-button:hover, .link-button:hover { background: var(--vscode-toolbar-hoverBackground); }
 .icon-button, .link-button { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; padding: 2px 4px; font: inherit; font-size: 0.75rem; font-weight: normal; vertical-align: middle; border-radius: var(--ado-radius); }

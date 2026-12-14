@@ -71,6 +71,33 @@ export function parentLink(item: WorkItem): WorkItemLink | undefined {
   return workItemLinks(item).find((l) => l.rel.toLowerCase() === LINK_TYPES.parent.rel.toLowerCase());
 }
 
+export interface RelatedWorkGroup {
+  /** Parent, Child, Related, …, as Azure DevOps names them. */
+  label: string;
+  items: Array<{ id: number; item?: WorkItem }>;
+}
+
+/**
+ * Links to other work items grouped by link type, in the order Azure DevOps
+ * lists them (Parent, Child, Related, …, then other link types by name).
+ * `linked` are the fetched targets; a target that could not be fetched
+ * (deleted, or no access) keeps its id without an item.
+ */
+export function relatedWorkGroups(item: WorkItem, linked: WorkItem[]): RelatedWorkGroup[] {
+  const byId = new Map(linked.map((w) => [w.id, w]));
+  const groups = new Map<string, RelatedWorkGroup>();
+  for (const link of workItemLinks(item)) {
+    const group = groups.get(link.label) ?? { label: link.label, items: [] };
+    if (!group.items.some((i) => i.id === link.id)) {
+      group.items.push({ id: link.id, item: byId.get(link.id) });
+    }
+    groups.set(link.label, group);
+  }
+  const known = LINK_ORDER.map((k) => LINK_TYPES[k].label);
+  const rank = (label: string) => (known.includes(label) ? known.indexOf(label) : known.length);
+  return [...groups.values()].sort((a, b) => rank(a.label) - rank(b.label) || a.label.localeCompare(b.label));
+}
+
 /** Whether the item already links to `targetId` with this link type. */
 export function hasLink(item: WorkItem, rel: string, targetId: number): boolean {
   return workItemLinks(item).some((l) => l.id === targetId && l.rel.toLowerCase() === rel.toLowerCase());
