@@ -4,6 +4,10 @@ Create and review pull requests, see what blocks them, watch pipelines, run clas
 
 The extension reads the git remote of the folder you have open, works out the organization, project and repository, and signs you in with your Microsoft account. You don't need to configure anything for a repository hosted on dev.azure.com or visualstudio.com.
 
+![The Azure DevOps side bar in VS Code with its five views open (Pull Requests, Pipelines, Releases, Work Items and Sprint), next to a pull request that shows why it cannot complete yet](media/screenshots/side-bar.png)
+
+*Screenshots use sample data.*
+
 - [Install](#install)
 - [Sign in](#sign-in)
 - [Pull requests](#pull-requests)
@@ -105,6 +109,8 @@ The **Pull Requests** view has three groups for the current repository:
 - changed files with a count of open comments for each
 - general (not file-specific) discussion, where you can reply, resolve and reactivate threads, and add new comments
 
+![A pull request overview in VS Code: the checks list shows a failed build, a reviewer policy still waiting and unresolved comments, next to the reviewers, linked work items and vote buttons](media/screenshots/pull-request.png)
+
 **Diffs.** Expand a pull request in the tree and click a file, or click a file in the overview. The diff compares the merge base with the latest iteration, the same way the "Files" tab does on the web.
 
 **Inline comments.** File comment threads appear in the diff, using VS Code's comment UI.
@@ -150,6 +156,8 @@ The **Pipelines** view shows the 20 most recent runs of pipelines that build thi
 - The toolbar has **Approve** (or **Approve multiple**), **Run again**, **Rerun failed jobs**, **Cancel**, **Refresh** and **Open in Browser**.
 
 The view refreshes on its own while the run is in progress.
+
+![A pipeline run: Build and Test succeeded, and Deploy to Production waits for an approval with Approve and Reject buttons, above the run's warnings and its artifacts](media/screenshots/pipeline-run.png)
 
 **Run Pipeline…** asks for a pipeline and a branch. For YAML pipelines in Azure Repos it then offers what the web's *Run pipeline* panel offers:
 
@@ -205,6 +213,8 @@ Hover over any row for details. Colors follow Azure DevOps: purple for waiting f
 - **Variables** tab: the release's variables, each stage's variables, and linked variable groups with the stages they apply to, as the release was created. Secret values are never shown.
 - **History** tab: when the release was created, deployments requested and their results, approvals, gate results and ignored gates, and abandonment, newest first. It is built from the release itself, so edits to the release (such as changed variables) are only shown on the web.
 
+![A classic release: Web and Api stages in Dev, QA and Production, with Web Production waiting for approval and Api QA deploying](media/screenshots/release.png)
+
 The view refreshes on its own while it's showing: every few seconds while a stage is deploying, every couple of minutes otherwise.
 
 **Create Release…** (+ on a release pipeline or in the view title):
@@ -246,6 +256,8 @@ Search only reads; it doesn't change anything.
 Click an item to open it. The item view shows its fields, description, repro steps and acceptance criteria, its related work, and its discussion.
 
 **Related work** lists the linked work items by link type (Parent, Child, Related, Predecessor, and so on), each with its type color, ID, title and state. Hover for the full title and the assignee. Click one to open it in its own view. Linked pull requests, commits and branches are counted below the list.
+
+![A user story in the item view, with its description, discussion, details and related work grouped by Parent, Child and Related](media/screenshots/work-item.png)
 
 From the item view, the tree's context menu, or the Command Palette you can:
 
@@ -396,6 +408,7 @@ npm run typecheck
 npm test             # unit tests (remote parsing, API client, models, sanitizer)
 npm run test:smoke   # launches VS Code against a throwaway repo (downloads VS Code into .vscode-test/ on first run)
 npm run package      # typecheck + tests + production bundle + ado-workbench.vsix
+npm run screenshots  # retake the images in media/screenshots/ in a clean VS Code with sample data
 ```
 
 Layout:
@@ -409,6 +422,7 @@ Layout:
 | `src/pr/`, `src/pipelines/`, `src/releases/`, `src/workitems/`, `src/sprint/`, `src/notifications/` | The features |
 | `test/unit/` | Mocha unit tests, with no VS Code dependency |
 | `test/integration/` | Extension-host smoke test |
+| `test/screenshots/` | Sample data and the script that takes the screenshots. Never part of the published extension |
 
 To try a build without the Marketplace, install the VSIX: `code --install-extension ado-workbench.vsix`, or **Install from VSIX…** in the Extensions view's **…** menu.
 
