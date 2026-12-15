@@ -16,11 +16,13 @@ async function waitFor<T>(fn: () => T | undefined, what: string, timeoutMs = 20_
   }
 }
 
+const EXTENSION_ID = 'anujasBL.ado-workbench';
+
 describe('Workbench for Azure DevOps smoke test', () => {
   let api: TestApi;
 
   before(async () => {
-    const ext = vscode.extensions.getExtension<TestApi>('local.ado-workbench');
+    const ext = vscode.extensions.getExtension<TestApi>(EXTENSION_ID);
     assert.ok(ext, 'extension is installed');
     api = await ext.activate();
   });
@@ -44,7 +46,7 @@ describe('Workbench for Azure DevOps smoke test', () => {
   });
 
   it('registers every contributed command', async () => {
-    const pkg = vscode.extensions.getExtension('local.ado-workbench')!.packageJSON as {
+    const pkg = vscode.extensions.getExtension(EXTENSION_ID)!.packageJSON as {
       contributes: { commands: Array<{ command: string }> };
     };
     const registered = new Set(await vscode.commands.getCommands(true));

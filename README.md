@@ -20,9 +20,9 @@ The extension reads the git remote of the folder you have open, works out the or
 
 ## Install
 
-1. In VS Code, open the Extensions view, click **…** at the top of the view, and choose **Install from VSIX…**. Pick `ado-workbench.vsix`.
+1. In VS Code, open the Extensions view, search for **Workbench for Azure DevOps** and click **Install**, or install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=anujasBL.ado-workbench).
 
-   From a terminal: `code --install-extension ado-workbench.vsix`
+   From a terminal: `code --install-extension anujasBL.ado-workbench`
 2. Open a folder whose git remote points at Azure DevOps.
 3. Click the **Azure DevOps** icon in the activity bar.
 
@@ -410,9 +410,20 @@ Layout:
 | `test/unit/` | Mocha unit tests, with no VS Code dependency |
 | `test/integration/` | Extension-host smoke test |
 
-To publish to the Marketplace, set `publisher` in `package.json` to your publisher ID.
+To try a build without the Marketplace, install the VSIX: `code --install-extension ado-workbench.vsix`, or **Install from VSIX…** in the Extensions view's **…** menu.
 
+### Publishing
 
+The extension is published as `anujasBL.ado-workbench` by the **Publish to Marketplace** GitHub Actions workflow ([.github/workflows/publish.yml](.github/workflows/publish.yml)). It uses Marketplace Trusted Publishing (OIDC), so no token is stored anywhere.
+
+One-time setup: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **anujasBL** publisher, select **Trusted Publishing**, and create a policy with repository owner `anujasBL`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment.
+
+To release:
+
+1. Update `version` in `package.json` and add the section to `CHANGELOG.md`. Commit, tag `vX.Y.Z` and push.
+2. In GitHub, open **Actions > Publish to Marketplace > Run workflow** on `main`. It runs the typecheck and unit tests, builds `ado-workbench.vsix` and publishes it.
+
+To publish from your own machine instead, run `npm run package` and upload `ado-workbench.vsix` on the publisher management page. Global personal access tokens were retired on 1 December 2026, so `vsce login` with a PAT is not recommended.
 
 ### Icons
 

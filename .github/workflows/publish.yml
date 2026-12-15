@@ -1,0 +1,24 @@
+# Publishes the extension to the Visual Studio Marketplace with Trusted Publishing (OIDC).
+# No token is stored in the repository. The Marketplace publisher "anujasBL" must have a
+# Trusted Publishing policy for this repository and the workflow file "publish.yml".
+# Runs only when started by hand: Actions > Publish to Marketplace > Run workflow.
+name: Publish to Marketplace
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      # Typecheck, unit tests, production bundle and ado-workbench.vsix.
+      - run: npm run package
+      - run: npx vsce publish --oidc --packagePath ado-workbench.vsix

@@ -2,14 +2,15 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "0.9.1",
-  "publisher": "local",
+  "version": "1.0.0",
+  "publisher": "anujasBL",
   "icon": "media/icon.png",
   "galleryBanner": {
     "color": "#0A4C9E",
     "theme": "dark"
   },
   "license": "MIT",
+  "pricing": "Free",
   "repository": {
     "type": "git",
     "url": "https://github.com/anujasBL/workbench-for-azure-devops.git"
@@ -1845,7 +1846,7 @@
     "@types/sanitize-html": "^2.16.2",
     "@types/vscode": "1.90.0",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^3.2.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.25.0",
     "mocha": "^11.1.0",
     "typescript": "^5.7.0"
