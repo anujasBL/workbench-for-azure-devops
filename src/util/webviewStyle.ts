@@ -24,7 +24,7 @@ const toneClasses = (Object.keys(PALETTE) as PaletteKey[])
 const AVATAR_BACKGROUNDS = ['#0078D4', '#8764B8', '#038387', '#CA5010', '#4F6BED', '#C239B3', '#498205', '#986F0B', '#E3008C', '#005B70'];
 
 export const BASE_CSS = `
-:root { ${paletteVars} --ado-radius: 4px; }
+:root { ${paletteVars} --ado-radius: 4px; --ado-card-radius: 8px; }
 body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 0 24px 48px; line-height: 1.5; max-width: 1200px; }
 a { color: var(--vscode-textLink-foreground); text-decoration: none; } a:hover { text-decoration: underline; }
 .muted { color: var(--vscode-descriptionForeground); } .error { color: var(--ado-failed); }
@@ -71,7 +71,7 @@ ${Array.from({ length: AVATAR_COLORS }, (_, i) => `.av-${i} { background: ${AVAT
 .toolbar .sep { width: 1px; height: 20px; background: var(--vscode-widget-border, var(--vscode-panel-border)); margin: 0 6px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
 @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-.card { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: var(--ado-radius); padding: 12px 14px; margin-bottom: 16px; background: color-mix(in srgb, var(--vscode-editor-foreground) 2%, var(--vscode-editor-background)); }
+.card { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: var(--ado-card-radius); padding: 12px 14px; margin-bottom: 16px; background: color-mix(in srgb, var(--vscode-editor-foreground) 2%, var(--vscode-editor-background)); }
 ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { padding: 4px 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 

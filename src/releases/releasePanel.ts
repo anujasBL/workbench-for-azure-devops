@@ -425,10 +425,13 @@ function stageCard(release: Release, node: StageNode, mine: ReleaseApproval[]): 
   const kind = stageKind(env);
   const st = STAGE_ICON[kind];
   const tone: PaletteKey = kind === 'preApproval' || kind === 'postApproval' ? 'running' : st.color;
-  const status = kind === 'preApproval' || kind === 'postApproval' ? 'Pending approval' : st.label;
+  // The full label does not fit on a card; it is in the tooltip.
+  const status = kind === 'preApproval' ? 'Pre-deploy approval' : kind === 'postApproval' ? 'Post-deploy approval' : st.label;
   const lines = stageLines(env);
   const actions = stageActions(release, env);
   const myHere = mine.find((a) => a.releaseEnvironment?.id === env.id);
+  // Approve and Reject sit on the side of the gate they belong to, as on the web.
+  const side = myHere && approvalPhase(myHere) === 'post' ? ' post' : '';
   const deployVerb = env.status === 'notStarted' || env.status === 'undefined' ? 'Deploy' : 'Redeploy';
   // A card fits two or three buttons. While an approval of mine is waiting, only Approve and Reject
   // are shown; the stage's Deploy and Cancel stay in the toolbar's Deploy ▾ and Cancel ▾.
@@ -445,9 +448,9 @@ function stageCard(release: Release, node: StageNode, mine: ReleaseApproval[]): 
   return `<div class="stage c${node.col} r${node.row} tone-${tone}">
     ${gateHtml(env, 'pre', mine)}
     <div class="stage-name ellipsis" title="${escapeHtml(env.name)}">${escapeHtml(env.name)}</div>
-    <div class="stage-status">${KIND_ICON[kind]}<span class="ellipsis">${escapeHtml(status)}</span></div>
+    <div class="stage-status" title="${escapeHtml(st.label)}">${KIND_ICON[kind]}<span class="ellipsis">${escapeHtml(status)}</span></div>
     ${lines.map((l) => `<div class="stage-line muted ellipsis" title="${escapeHtml(l)}">${escapeHtml(l)}</div>`).join('')}
-    <div class="stage-actions">${buttons}</div>
+    <div class="stage-actions${side}">${buttons}</div>
     ${gateHtml(env, 'post', mine)}
   </div>`;
 }
@@ -612,7 +615,7 @@ body { max-width: none; }
 .artifact > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .artifact-alias { font-weight: 600; }
 .stage { position: absolute; width: ${CARD_W}px; height: ${CARD_H}px; box-sizing: border-box; padding: 8px 26px 8px 22px;
-  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-top: 4px solid var(--tone); border-radius: 2px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-top: 4px solid var(--tone); border-radius: var(--ado-card-radius);
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background)); box-shadow: 0 1px 3px rgba(0,0,0,0.12); display: flex; flex-direction: column; gap: 1px; }
 .stage.empty { border-top-color: var(--ado-neutral); align-items: center; justify-content: center; }
 .stage-name { font-weight: 600; }
@@ -620,6 +623,7 @@ body { max-width: none; }
 .stage-status .icon { color: var(--tone); }
 .stage-line { font-size: 0.82em; }
 .stage-actions { margin-top: auto; display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+.stage-actions.post { justify-content: flex-end; margin-right: -16px; }
 .stage-actions button { flex: none; white-space: nowrap; }
 button.small { padding: 1px 7px; font-size: 0.82em; gap: 4px; }
 button.small .icon { width: 12px; height: 12px; }

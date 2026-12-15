@@ -631,7 +631,7 @@ body { max-width: none; }
 .stages { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 0; margin-bottom: 16px; }
 .arrow { width: 28px; align-self: center; height: 1.5px; background: var(--vscode-descriptionForeground); opacity: 0.55; margin-top: -40px; }
 .stage { width: 250px; box-sizing: border-box; padding: 8px 12px 10px; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-top: 4px solid var(--tone);
-  border-radius: 2px; background: var(--vscode-editorWidget-background, var(--vscode-editor-background)); box-shadow: 0 1px 3px rgba(0,0,0,0.12); display: flex; flex-direction: column; gap: 4px; }
+  border-radius: var(--ado-card-radius); background: var(--vscode-editorWidget-background, var(--vscode-editor-background)); box-shadow: 0 1px 3px rgba(0,0,0,0.12); display: flex; flex-direction: column; gap: 4px; }
 .stage-name { font-weight: 600; }
 .stage-status { display: flex; align-items: center; gap: 6px; font-size: 0.9em; }
 .stage-status > .icon { color: var(--tone); }

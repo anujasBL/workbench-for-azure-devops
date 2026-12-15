@@ -457,9 +457,9 @@ li.check:last-child { border-bottom: none; }
 .reviewers li { padding: 6px 0; } .reviewer { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
 .vote-text { font-size: 0.85em; color: var(--tone); }
 .vote-text.tone-neutral { color: var(--vscode-descriptionForeground); }
-.work-items li.wi-link { display: block; border-left: 4px solid var(--tone); padding: 4px 0 4px 10px; margin-bottom: 6px; border-radius: 2px; background: color-mix(in srgb, var(--tone) 6%, transparent); }
+.work-items li.wi-link { display: block; border-left: 4px solid var(--tone); padding: 4px 0 4px 10px; margin-bottom: 6px; border-radius: var(--ado-radius); background: color-mix(in srgb, var(--tone) 6%, transparent); }
 .wi-type { font-weight: 600; } .wi-state { font-size: 0.85em; color: var(--vscode-descriptionForeground); }
-.thread { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-left: 3px solid var(--tone); border-radius: var(--ado-radius); padding: 6px 12px 10px; margin-bottom: 12px; }
+.thread { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-left: 3px solid var(--tone); border-radius: var(--ado-card-radius); padding: 6px 12px 10px; margin-bottom: 12px; }
 .thread.resolved { opacity: 0.8; } .thread-status { float: right; margin-top: 8px; }
 .reply, .new-comment { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .reply textarea, .new-comment textarea { flex-basis: 100%; }

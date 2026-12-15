@@ -360,7 +360,7 @@ export function shell(webview: Pick<vscode.Webview, 'cspSource'>, body: string):
 }
 
 const CSS = `${BASE_CSS}
-.wi-header { border-left: 6px solid var(--tone); padding: 12px 0 12px 16px; margin: 16px 0 4px; background: color-mix(in srgb, var(--tone) 7%, transparent); border-radius: 0 var(--ado-radius) var(--ado-radius) 0; }
+.wi-header { border-left: 6px solid var(--tone); padding: 12px 0 12px 16px; margin: 16px 0 4px; background: color-mix(in srgb, var(--tone) 7%, transparent); border-radius: var(--ado-card-radius); }
 .wi-type { color: var(--tone); font-weight: 700; font-size: 0.8em; letter-spacing: 0.6px; }
 .wi-header h1 { font-size: 1.5em; font-weight: 600; margin: 2px 0 10px; }
 .wi-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
