@@ -19,6 +19,6 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      # Typecheck, unit tests, production bundle and ado-workbench.vsix.
+      # Typecheck, unit tests, production bundle and releases/ado-workbench-<version>.vsix.
       - run: npm run package
-      - run: npx vsce publish --oidc --packagePath ado-workbench.vsix
+      - run: npx vsce publish --oidc --packagePath releases/ado-workbench-*.vsix

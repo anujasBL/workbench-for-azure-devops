@@ -407,7 +407,7 @@ npm run watch        # rebuild on change; press F5 to launch the Extension Devel
 npm run typecheck
 npm test             # unit tests (remote parsing, API client, models, sanitizer)
 npm run test:smoke   # launches VS Code against a throwaway repo (downloads VS Code into .vscode-test/ on first run)
-npm run package      # typecheck + tests + production bundle + ado-workbench.vsix
+npm run package      # typecheck + tests + production bundle + releases/ado-workbench-<version>.vsix
 npm run screenshots  # retake the images in media/screenshots/ in a clean VS Code with sample data
 ```
 
@@ -424,7 +424,7 @@ Layout:
 | `test/integration/` | Extension-host smoke test |
 | `test/screenshots/` | Sample data and the script that takes the screenshots. Never part of the published extension |
 
-To try a build without the Marketplace, install the VSIX: `code --install-extension ado-workbench.vsix`, or **Install from VSIX…** in the Extensions view's **…** menu.
+To try a build without the Marketplace, install the VSIX: `code --install-extension releases/ado-workbench-<version>.vsix`, or **Install from VSIX…** in the Extensions view's **…** menu.
 
 ### Publishing
 
@@ -435,9 +435,9 @@ One-time setup: on the [publisher management page](https://marketplace.visualstu
 To release:
 
 1. Update `version` in `package.json` and add the section to `CHANGELOG.md`. Commit, tag `vX.Y.Z` and push.
-2. In GitHub, open **Actions > Publish to Marketplace > Run workflow** on `main`. It runs the typecheck and unit tests, builds `ado-workbench.vsix` and publishes it.
+2. In GitHub, open **Actions > Publish to Marketplace > Run workflow** on `main`. It runs the typecheck and unit tests, builds `releases/ado-workbench-<version>.vsix` and publishes it.
 
-To publish from your own machine instead, run `npm run package` and upload `ado-workbench.vsix` on the publisher management page. Global personal access tokens were retired on 1 December 2026, so `vsce login` with a PAT is not recommended.
+To publish from your own machine instead, run `npm run package` and upload `releases/ado-workbench-<version>.vsix` on the publisher management page. Global personal access tokens were retired on 1 December 2026, so `vsce login` with a PAT is not recommended.
 
 ### Icons
 
