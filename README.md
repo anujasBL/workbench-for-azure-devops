@@ -430,7 +430,7 @@ To try a build without the Marketplace, install the VSIX: `code --install-extens
 
 The extension is published as `semindra-labs.ado-workbench` by the **Publish to Marketplace** GitHub Actions workflow ([.github/workflows/publish.yml](.github/workflows/publish.yml)). It uses Marketplace Trusted Publishing (OIDC), so no token is stored anywhere.
 
-One-time setup: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **semindra-labs** publisher, select **Trusted Publishing**, and create a policy with repository owner `anujasBL`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment.
+One-time setup: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **semindra-labs** publisher, select **Trusted Publishing**, and create a policy with repository owner `semindra-labs`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment.
 
 To release:
 

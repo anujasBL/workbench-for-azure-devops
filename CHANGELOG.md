@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+2026-12-15
+
+- The source code and issue tracker have moved to [semindra-labs/workbench-for-azure-devops](https://github.com/semindra-labs/workbench-for-azure-devops) on GitHub. The links on the Marketplace page now go there. Nothing else has changed.
+
 ## 1.0.0
 2026-12-15
 

@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps",
   "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "semindra-labs",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -13,12 +13,12 @@
   "pricing": "Free",
   "repository": {
     "type": "git",
-    "url": "https://github.com/anujasBL/workbench-for-azure-devops.git"
+    "url": "https://github.com/semindra-labs/workbench-for-azure-devops.git"
   },
   "bugs": {
-    "url": "https://github.com/anujasBL/workbench-for-azure-devops/issues"
+    "url": "https://github.com/semindra-labs/workbench-for-azure-devops/issues"
   },
-  "homepage": "https://github.com/anujasBL/workbench-for-azure-devops#readme",
+  "homepage": "https://github.com/semindra-labs/workbench-for-azure-devops#readme",
   "private": true,
   "engines": {
     "vscode": "^1.90.0"
