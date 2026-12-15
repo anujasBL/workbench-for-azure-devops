@@ -24,9 +24,9 @@ The extension reads the git remote of the folder you have open, works out the or
 
 ## Install
 
-1. In VS Code, open the Extensions view, search for **Workbench for Azure DevOps** and click **Install**, or install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=anujasBL.ado-workbench).
+1. In VS Code, open the Extensions view, search for **Workbench for Azure DevOps** and click **Install**, or install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=semindra-labs.ado-workbench).
 
-   From a terminal: `code --install-extension anujasBL.ado-workbench`
+   From a terminal: `code --install-extension semindra-labs.ado-workbench`
 2. Open a folder whose git remote points at Azure DevOps.
 3. Click the **Azure DevOps** icon in the activity bar.
 
@@ -428,9 +428,9 @@ To try a build without the Marketplace, install the VSIX: `code --install-extens
 
 ### Publishing
 
-The extension is published as `anujasBL.ado-workbench` by the **Publish to Marketplace** GitHub Actions workflow ([.github/workflows/publish.yml](.github/workflows/publish.yml)). It uses Marketplace Trusted Publishing (OIDC), so no token is stored anywhere.
+The extension is published as `semindra-labs.ado-workbench` by the **Publish to Marketplace** GitHub Actions workflow ([.github/workflows/publish.yml](.github/workflows/publish.yml)). It uses Marketplace Trusted Publishing (OIDC), so no token is stored anywhere.
 
-One-time setup: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **anujasBL** publisher, select **Trusted Publishing**, and create a policy with repository owner `anujasBL`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment.
+One-time setup: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **semindra-labs** publisher, select **Trusted Publishing**, and create a policy with repository owner `anujasBL`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment.
 
 To release:
 

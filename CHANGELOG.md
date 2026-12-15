@@ -3,7 +3,7 @@
 ## 1.0.0
 2026-12-15
 
-- **Available on the Visual Studio Marketplace** as `anujasBL.ado-workbench`. If you installed an earlier VSIX build (`local.ado-workbench`), uninstall it first. The Marketplace version is a different extension to VS Code, so it doesn't see a personal access token saved by the old build. Run **Azure DevOps: Set Personal Access Token** again, or sign in with your Microsoft account.
+- **Available on the Visual Studio Marketplace** as `semindra-labs.ado-workbench`. If you installed an earlier VSIX build (`local.ado-workbench` or `anujasBL.ado-workbench`), uninstall it first. The Marketplace version is a different extension to VS Code, so it doesn't see a personal access token saved by the old build. Run **Azure DevOps: Set Personal Access Token** again, or sign in with your Microsoft account.
 - **Release view**: a stage waiting for approval now says whether it is a pre- or post-deployment approval, and Approve and Reject sit on the side of the gate they belong to, as in Azure DevOps.
 - Cards in all views have slightly rounder corners.
 

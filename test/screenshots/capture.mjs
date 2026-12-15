@@ -271,7 +271,7 @@ async function capture(window, name, scene, outDir, startCommands) {
 async function run(name, scene, code, outDir) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ado-workbench-shots-'));
   const extensionsDir = path.join(tmp, 'extensions');
-  const extensionDir = path.join(extensionsDir, 'anujasbl.ado-workbench-0.0.0');
+  const extensionDir = path.join(extensionsDir, 'semindra-labs.ado-workbench-0.0.0');
   const workspace = path.join(tmp, 'fabrikam-web');
   const userData = path.join(tmp, 'user-data');
   fs.mkdirSync(extensionDir, { recursive: true });

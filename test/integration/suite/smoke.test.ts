@@ -16,7 +16,7 @@ async function waitFor<T>(fn: () => T | undefined, what: string, timeoutMs = 20_
   }
 }
 
-const EXTENSION_ID = 'anujasBL.ado-workbench';
+const EXTENSION_ID = 'semindra-labs.ado-workbench';
 
 describe('Workbench for Azure DevOps smoke test', () => {
   let api: TestApi;

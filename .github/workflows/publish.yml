@@ -1,5 +1,5 @@
 # Publishes the extension to the Visual Studio Marketplace with Trusted Publishing (OIDC).
-# No token is stored in the repository. The Marketplace publisher "anujasBL" must have a
+# No token is stored in the repository. The Marketplace publisher "semindra-labs" must have a
 # Trusted Publishing policy for this repository and the workflow file "publish.yml".
 # Runs only when started by hand: Actions > Publish to Marketplace > Run workflow.
 name: Publish to Marketplace
