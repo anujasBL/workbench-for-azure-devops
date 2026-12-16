@@ -29,13 +29,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * views: which of the five views are open; the others are collapsed.
  * expand: tree rows to expand, in order, by their label.
  * commands: run once the side bar is ready, to open something next to it.
+ * clicks: where to click in the editor area afterwards, as [x, y] from its corner.
  */
-const panel = (height, ...command) => ({
+const panel = (height, command, clicks = []) => ({
   // Tall, so the panel has no scroll bar; the picture is cropped to panelHeight.
   width: 1330,
   height: 1500,
   panelHeight: height,
   commands: [['workbench.action.closeSidebar'], command],
+  clicks,
 });
 const SCENES = {
   'side-bar': {
@@ -46,10 +48,11 @@ const SCENES = {
     views: ['Pull Requests', 'Pipelines', 'Releases', 'Work Items', 'Sprint'],
     expand: ['Fabrikam Web'],
   },
-  'pull-request': panel(676, 'adoWorkbench.pr.open', 214),
-  'pipeline-run': panel(640, 'adoWorkbench.pipelines.openRun', 881),
-  release: panel(540, 'adoWorkbench.releases.open', { kind: 'release', release: { id: 12, name: 'Release-12' } }),
-  'work-item': panel(842, 'adoWorkbench.workItems.open', 4498),
+  'pull-request': panel(676, ['adoWorkbench.pr.open', 214]),
+  'pull-request-files': panel(860, ['adoWorkbench.pr.open', 214], [[135, 142]]),
+  'pipeline-run': panel(640, ['adoWorkbench.pipelines.openRun', 881]),
+  release: panel(540, ['adoWorkbench.releases.open', { kind: 'release', release: { id: 12, name: 'Release-12' } }]),
+  'work-item': panel(842, ['adoWorkbench.workItems.open', 4498]),
 };
 
 // ------------------------------------------------------------------- build
@@ -254,6 +257,14 @@ async function capture(window, name, scene, outDir, startCommands) {
   await window.mouse('mouseMoved', scene.width - 5, scene.height - 5);
   await settled(window);
   await sleep(3000); // the editor's webview cannot be inspected from here
+  for (const [x, y] of scene.clicks ?? []) {
+    const corner = await window.evaluate(() => {
+      const r = document.querySelector('.part.editor .editor-container').getBoundingClientRect();
+      return { x: r.x, y: r.y };
+    });
+    await window.click({ x: corner.x + x, y: corner.y + y });
+    await sleep(1500);
+  }
   const clip = scene.panelHeight
     ? await window.evaluate((height) => {
         const r = document.querySelector('.part.editor .editor-container').getBoundingClientRect();

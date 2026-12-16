@@ -4,6 +4,7 @@
  */
 import {
   CommentThreadContext,
+  GitCommitChange,
   GitPullRequestChange,
   PullRequestComment,
   PullRequestThread,
@@ -100,7 +101,7 @@ export const VOTES: ReadonlyArray<{ vote: Vote; label: string; icon: string }> =
   { vote: 5, label: 'Approve with suggestions', icon: 'check-all' },
   { vote: -5, label: 'Wait for author', icon: 'clock' },
   { vote: -10, label: 'Reject', icon: 'close' },
-  { vote: 0, label: 'Reset vote', icon: 'circle-slash' },
+  { vote: 0, label: 'Reset feedback', icon: 'circle-slash' },
 ];
 
 export function voteLabel(vote: number): string {
@@ -140,6 +141,18 @@ export function fileChanges(changes: GitPullRequestChange[]): GitPullRequestChan
   return changes
     .filter((c) => c.item && !c.item.isFolder && c.item.gitObjectType !== 'tree' && c.item.path)
     .sort((a, b) => a.item.path.localeCompare(b.item.path));
+}
+
+/** A commit's changes in the shape of pull request changes. */
+export function commitFileChanges(changes: GitCommitChange[]): GitPullRequestChange[] {
+  return fileChanges(
+    changes.map((c, i) => ({
+      changeTrackingId: i + 1,
+      changeType: c.changeType,
+      item: c.item,
+      originalPath: c.originalPath ?? c.sourceServerItem,
+    })),
+  );
 }
 
 /** refs/heads/feature/x -> feature/x */

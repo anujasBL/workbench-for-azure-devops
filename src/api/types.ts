@@ -42,6 +42,32 @@ export interface GitCommitRef {
   commitId: string;
 }
 
+/** A commit as listed for a pull request, or read on its own (which adds parents). */
+export interface GitCommit {
+  commitId: string;
+  author?: { name?: string; email?: string; date?: string };
+  committer?: { name?: string; email?: string; date?: string };
+  comment?: string;
+  /** The message was cut short in a list. */
+  commentTruncated?: boolean;
+  parents?: string[];
+}
+
+/** A change in a commit, compared with its first parent. */
+export interface GitCommitChange {
+  changeType: string;
+  item: { path: string; isFolder?: boolean; gitObjectType?: string };
+  /** The old path of a renamed file. */
+  sourceServerItem?: string;
+  originalPath?: string;
+}
+
+/** Fields of a pull request that can be changed on their own. */
+export interface PullRequestUpdate {
+  isDraft?: boolean;
+  status?: 'active' | 'abandoned';
+}
+
 export interface CompletionOptions {
   mergeStrategy?: MergeStrategy;
   deleteSourceBranch?: boolean;

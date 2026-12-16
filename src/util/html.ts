@@ -78,11 +78,16 @@ function input(id) {
   const el = document.getElementById(id);
   return trusted(el) && el.tagName === 'TEXTAREA' ? el : undefined;
 }
-document.querySelectorAll('textarea[data-draft]').forEach((box) => {
-  if (!trusted(box)) { return; }
-  const saved = state.drafts[box.id];
-  if (saved) { box.value = saved; }
-  box.addEventListener('input', () => { state.drafts[box.id] = box.value; saveDrafts(); });
+function showDrafts(root) {
+  root.querySelectorAll('textarea[data-draft]').forEach((box) => {
+    const saved = trusted(box) && state.drafts[box.id];
+    if (saved) { box.value = saved; }
+  });
+}
+showDrafts(document);
+document.addEventListener('input', (ev) => {
+  const box = ev.target;
+  if (box.matches('textarea[data-draft]') && trusted(box)) { state.drafts[box.id] = box.value; saveDrafts(); }
 });
 function takeDraft(id) {
   const box = input(id);

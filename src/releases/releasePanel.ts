@@ -636,10 +636,6 @@ button.link { background: none; border: none; color: var(--vscode-textLink-foreg
 .gate.mine { cursor: pointer; } .gate.mine:hover { outline: 2px solid var(--vscode-focusBorder); }
 .gate .icon { width: 15px; height: 15px; }
 .spin { animation: spin 1.4s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); margin: 6px 0 12px; }
-.tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 12px; color: var(--vscode-descriptionForeground); }
-.tab:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
-.tab.active { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
 table.vars { border-collapse: collapse; width: 100%; } .vars td { padding: 4px 8px; border-top: 1px solid var(--vscode-widget-border, transparent); vertical-align: top; }
 .var-name { width: 35%; font-family: var(--vscode-editor-font-family); word-break: break-all; } .var-value { word-break: break-all; }
 .history .event { align-items: flex-start; gap: 10px; padding: 6px 0; } .history .dot { margin-top: 6px; }

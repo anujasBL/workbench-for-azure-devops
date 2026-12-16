@@ -99,32 +99,45 @@ The **Pull Requests** view has three groups for the current repository:
 6. Choose draft, auto-complete (with delete-branch and complete-work-items options), and whether to open the new pull request.
 7. Confirm. Nothing is created until you do.
 
-**Overview.** Click a pull request to open its overview, which shows:
+Click a pull request to open it, laid out like its page in Azure DevOps. The header shows the title, status and branches, with three tabs below.
 
-- the title, status and branches
+**Overview** tab:
+
 - **Checks**: why it can or cannot complete. Each branch policy is listed (build validation, minimum reviewers, required reviewers, comment resolution, work item linking, status checks) with its result and whether it is required, plus other blockers such as draft status, merge conflicts and required reviewers who haven't approved. Builds link to their run. The header shows a summary such as "2 of 3 required checks passed" or "Ready to complete".
 - the description, rendered as Markdown
 - reviewers and their votes
 - linked work items (click one to open it)
-- changed files with a count of open comments for each
 - general (not file-specific) discussion, where you can reply, resolve and reactivate threads, and add new comments
 
-![A pull request overview in VS Code: the checks list shows a failed build, a reviewer policy still waiting and unresolved comments, next to the reviewers, linked work items and vote buttons](media/screenshots/pull-request.png)
+![A pull request overview in VS Code: the checks list shows a failed build, a reviewer policy still waiting and unresolved comments, next to the reviewers and linked work items](media/screenshots/pull-request.png)
 
-**Diffs.** Expand a pull request in the tree and click a file, or click a file in the overview. The diff compares the merge base with the latest iteration, the same way the "Files" tab does on the web.
+**Files** tab: the changed files as a folder tree, next to their diffs.
 
-**Inline comments.** File comment threads appear in the diff, using VS Code's comment UI.
+- Click a file in the tree to jump to its diff. The arrow on a diff folds it up.
+- Type in **Filter files** to show only the files whose path contains the text.
+- **Inline** and **Side-by-side** change the layout of the diffs.
+- **All Changes ▾** shows either the whole pull request (the merge base compared with the latest iteration, as on the web) or a single commit.
+- Comments on files are shown under the line they are on, where you can reply, resolve and reactivate. Resolved threads are folded up. Comments are shown for all changes, not for a single commit.
+- **View** opens the full file in VS Code's diff editor, where you can also start new comments. Clicking a file under a pull request in the side bar does the same.
+
+![The Files tab of a pull request: a folder tree of the changed files next to their inline diffs](media/screenshots/pull-request-files.png)
+
+**Commits** tab: the pull request's commits by day. Click one to see its changes in the Files tab.
+
+**Comments in the diff editor.** File comment threads also appear in the diff editor, using VS Code's comment UI.
 - Hover over a line and click **+** to start a thread. Threads work on both sides of the diff.
 - Use **Reply** to answer a thread.
 - **Resolve** marks a thread as fixed, and **Reactivate** reopens it.
 - Threads also appear in the **Comments** panel.
 
-**Actions** are available from the overview toolbar, the context menu, or the Command Palette:
+**Actions.** The header has an **Approve** button, a **Complete** button and a **⋮** menu. Voting, checking out, completing and opening in the browser are also in the context menu and the Command Palette.
 
-- **Vote**: Approve, Approve with suggestions, Wait for author, Reject, or Reset vote.
-- **Check Out**: fetches the source branch and checks it out. If you don't have a local branch for it, a tracking branch is created. An existing local branch is fast-forwarded only when that is safe. Branches from forks are not supported yet.
-- **Complete…**: complete now, or set auto-complete. If something blocks completion, auto-complete is offered first and the first reason is shown. Choose the merge type (merge, squash, rebase or semi-linear), whether to delete the source branch, and whether to complete linked work items. You can also edit the merge commit message. The extension asks you to confirm before completing.
-- **Open in Browser**
+- **Approve ▾**: Approve, Approve with suggestions, Wait for author, Reject, or Reset feedback. Once you've voted, the button shows your vote.
+- **Check out branch** (⋮): fetches the source branch and checks it out. If you don't have a local branch for it, a tracking branch is created. An existing local branch is fast-forwarded only when that is safe. Branches from forks are not supported yet.
+- **Complete**: complete now, or set auto-complete. If something blocks completion, auto-complete is offered first and the first reason is shown. Choose the merge type (merge, squash, rebase or semi-linear), whether to delete the source branch, and whether to complete linked work items. You can also edit the merge commit message. The extension asks you to confirm before completing.
+- **Complete ▾ > Mark as draft**: asks first, because Azure DevOps removes existing votes. A draft has a **Publish** button instead.
+- **Complete ▾ > Abandon**: asks first. An abandoned pull request has a **Reactivate** button.
+- **Open in browser** and **Refresh** (⋮)
 
 ## Pipelines
 
@@ -364,7 +377,7 @@ Type `adoWorkbench.` inside `workbench.colorCustomizations` in your settings to 
 - **No telemetry.** The extension sends nothing anywhere except to `dev.azure.com` and `vsrm.dev.azure.com` (Release Management), for your own organization. When you download an artifact, Azure DevOps may redirect the download to its storage; that request is made **without** your token, which is only ever sent to Azure DevOps hosts over https.
 - **Tokens** are kept in memory or in VS Code SecretStorage, and never in settings or files. They are never written to the output channel. The log records only the method, path, query parameter *names* and status of each request. As a second safeguard, every log line is scrubbed for anything that looks like a credential.
 - **Webviews** (the pull request overview and the work item view) run under a strict Content Security Policy that allows only the extension's own script. HTML that comes from Azure DevOps, such as descriptions and comments, is sanitized before it is shown.
-- **Write actions only happen when you trigger them.** These are creating pull requests, setting auto-complete, voting, commenting, completing, re-running, queuing, creating and abandoning releases, deploying, approving, reassigning approvals, changing state, assigning, setting remaining work or priority, and linking. Creating or completing a pull request, cancelling a run, re-running a stage, running a pipeline with changed parameters, stages or variables, creating or abandoning a release, deploying or cancelling a stage, and rejecting an approval ask you to confirm first.
+- **Write actions only happen when you trigger them.** These are creating pull requests, setting auto-complete, voting, commenting, completing, marking as draft, publishing, abandoning or reactivating a pull request, re-running, queuing, creating and abandoning releases, deploying, approving, reassigning approvals, changing state, assigning, setting remaining work or priority, and linking. Creating, completing or abandoning a pull request, marking one as a draft, cancelling a run, re-running a stage, running a pipeline with changed parameters, stages or variables, creating or abandoning a release, deploying or cancelling a stage, and rejecting an approval ask you to confirm first.
 - **Rate limits.** The client follows Azure DevOps rate-limit guidance. It honors `Retry-After` on any response, and retries throttled (429) and transient (5xx) responses with backoff.
 
 ## Limitations

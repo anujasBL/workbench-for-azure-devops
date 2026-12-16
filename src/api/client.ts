@@ -13,6 +13,8 @@ import {
   CompletionOptions,
   ConnectionData,
   CurrentUser,
+  GitCommit,
+  GitCommitChange,
   GitItem,
   GitPullRequest,
   GitPullRequestChange,
@@ -29,6 +31,7 @@ import {
   QueryHierarchyItem,
   PullRequestStatus,
   PullRequestThread,
+  PullRequestUpdate,
   ResourceRef,
   ThreadStatus,
   Timeline,
@@ -305,6 +308,38 @@ export class AdoClient {
     });
     // Documented as a bare array; list APIs usually wrap in { value }. Accept both.
     return Array.isArray(res) ? res : res?.value ?? [];
+  }
+
+  /** Marks as draft or publishes, abandons or reactivates. */
+  updatePullRequest(repoId: string, prId: number, update: PullRequestUpdate): Promise<GitPullRequest> {
+    return this.http.request<GitPullRequest>(this.pr(repoId, prId), { method: 'PATCH', body: update });
+  }
+
+  /** Commits of a pull request, newest first. */
+  getPullRequestCommits(repoId: string, prId: number, maxItems = 500): Promise<GitCommit[]> {
+    return this.http.getAllByContinuationToken<GitCommit>(this.pr(repoId, prId, '/commits'), { query: { $top: 100 }, maxItems });
+  }
+
+  getCommit(repoId: string, commitId: string): Promise<GitCommit> {
+    return this.http.request<GitCommit>(this.p(`git/repositories/${repoId}/commits/${encodeURIComponent(commitId)}`));
+  }
+
+  /** Every change in a commit. This API pages with top/skip, without the usual $. */
+  async getCommitChanges(repoId: string, commitId: string): Promise<GitCommitChange[]> {
+    const changes: GitCommitChange[] = [];
+    for (let page = 0; page < 50; page++) {
+      const res = await this.http.request<{ changes?: GitCommitChange[] }>(
+        this.p(`git/repositories/${repoId}/commits/${encodeURIComponent(commitId)}/changes`),
+        { query: { top: 1000, skip: changes.length } },
+      );
+      const items = res.changes ?? [];
+      changes.push(...items);
+      // The server may cap `top`; 100 is its default, so a shorter page is the last one.
+      if (items.length < 100) {
+        break;
+      }
+    }
+    return changes;
   }
 
   async getPullRequestWorkItemRefs(repoId: string, prId: number): Promise<ResourceRef[]> {

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import {
+  GitCommit,
   GitPullRequest,
   GitPullRequestChange,
   GitPullRequestIteration,
@@ -11,7 +12,7 @@ import { AdoClient } from '../api/client';
 import { isAdoError } from '../api/errors';
 import { log } from '../util/log';
 import { PolicyCheck, policyChecks } from './policyModel';
-import { fileChanges } from './prModel';
+import { changeKind, commitFileChanges, fileChanges } from './prModel';
 import { prUri } from './prUri';
 
 /** Everything loaded for one open pull request. */
@@ -30,6 +31,15 @@ export interface PrSession {
   checks?: PolicyCheck[];
   checksError?: string;
   loadedAt: number;
+}
+
+/** What a diff compares: the whole pull request, or one of its commits with its parent. */
+export interface DiffScope {
+  /** Set for a single commit. */
+  commit?: GitCommit;
+  baseCommit: string;
+  headCommit: string;
+  changes: GitPullRequestChange[];
 }
 
 /** Policy checks for a PR. Never throws: policies are extra information, not a reason to fail loading. */
@@ -59,6 +69,8 @@ export class PrService implements vscode.Disposable {
   private readonly removedEmitter = new vscode.EventEmitter<number | undefined>();
   /** Fires with a PR id when its session is dropped, or undefined when all are. */
   readonly onDidRemove = this.removedEmitter.event;
+  /** Changes per commit. They never change, so they are kept until the connection does. */
+  private readonly commitScopes = new Map<string, Promise<DiffScope>>();
   private readonly subscription: vscode.Disposable;
   /** Bumped when the connection changes; results from older generations are dropped. */
   private generation = 0;
@@ -71,6 +83,7 @@ export class PrService implements vscode.Disposable {
       this.sessions.clear();
       this.loading.clear();
       this.threadSeq.clear();
+      this.commitScopes.clear();
       this.removedEmitter.fire(undefined);
     });
   }
@@ -204,23 +217,63 @@ export class PrService implements vscode.Disposable {
     return session;
   }
 
-  /** URIs for both sides of a changed file's diff. */
-  diffUris(session: PrSession, change: GitPullRequestChange): { left: vscode.Uri; right: vscode.Uri } {
-    const kind = change.changeType.toLowerCase();
+  /** The changes of one commit, compared with its first parent. */
+  commitScope(repoId: string, commitId: string): Promise<DiffScope> {
+    const cached = this.commitScopes.get(commitId);
+    if (cached) {
+      return cached;
+    }
+    const conn = this.connections.connection;
+    if (!conn) {
+      return Promise.reject(new Error('Not connected to Azure DevOps.'));
+    }
+    const scope = Promise.all([conn.client.getCommit(repoId, commitId), conn.client.getCommitChanges(repoId, commitId)]).then(
+      ([commit, changes]) => ({
+        commit,
+        baseCommit: commit.parents?.[0] ?? '',
+        headCommit: commitId,
+        changes: commitFileChanges(changes),
+      }),
+    );
+    this.commitScopes.set(commitId, scope);
+    scope.catch(() => {
+      if (this.commitScopes.get(commitId) === scope) {
+        this.commitScopes.delete(commitId);
+      }
+    });
+    return scope;
+  }
+
+  /** The commit and path to read each side of a change from; no commit where the file does not exist. */
+  diffSides(scope: Pick<DiffScope, 'baseCommit' | 'headCommit'>, change: GitPullRequestChange) {
+    const kind = changeKind(change);
     const path = change.item.path;
-    const oldPath = change.originalPath ?? path;
+    return {
+      left: { commit: kind === 'add' ? '' : scope.baseCommit, path: change.originalPath ?? path },
+      right: { commit: kind === 'delete' ? '' : scope.headCommit, path },
+    };
+  }
+
+  /** URIs for both sides of a changed file's diff. */
+  diffUris(
+    session: PrSession,
+    change: GitPullRequestChange,
+    scope: Pick<DiffScope, 'baseCommit' | 'headCommit'> = session,
+  ): { left: vscode.Uri; right: vscode.Uri } {
+    const path = change.item.path;
+    const sides = this.diffSides(scope, change);
     const left = prUri({
       repoId: session.repoId,
       prId: session.pr.pullRequestId,
-      commit: kind.includes('add') ? '' : session.baseCommit,
+      commit: sides.left.commit,
       side: 'left',
       filePath: path,
-      contentPath: oldPath,
+      contentPath: sides.left.path,
     });
     const right = prUri({
       repoId: session.repoId,
       prId: session.pr.pullRequestId,
-      commit: kind.includes('delete') ? '' : session.headCommit,
+      commit: sides.right.commit,
       side: 'right',
       filePath: path,
       contentPath: path,
@@ -228,15 +281,16 @@ export class PrService implements vscode.Disposable {
     return { left, right };
   }
 
-  async openDiff(prId: number, path: string): Promise<void> {
+  async openDiff(prId: number, path: string, scope?: DiffScope): Promise<void> {
     const session = await this.load(prId);
-    const change = session.changes.find((c) => c.item.path === path);
+    const change = (scope ?? session).changes.find((c) => c.item.path === path);
     if (!change) {
       void vscode.window.showWarningMessage(`${path} is not changed in pull request ${prId}.`);
       return;
     }
-    const { left, right } = this.diffUris(session, change);
+    const { left, right } = this.diffUris(session, change, scope);
+    const where = scope?.commit ? `commit ${scope.commit.commitId.slice(0, 8)}` : `PR #${prId}`;
     const name = path.split('/').pop() ?? path;
-    await vscode.commands.executeCommand('vscode.diff', left, right, `${name} (PR #${prId})`, { preview: true });
+    await vscode.commands.executeCommand('vscode.diff', left, right, `${name} (${where})`, { preview: true });
   }
 }

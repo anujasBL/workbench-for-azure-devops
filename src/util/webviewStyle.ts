@@ -72,6 +72,10 @@ ${Array.from({ length: AVATAR_COLORS }, (_, i) => `.av-${i} { background: ${AVAT
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
 @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 .card { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: var(--ado-card-radius); padding: 12px 14px; margin-bottom: 16px; background: color-mix(in srgb, var(--vscode-editor-foreground) 2%, var(--vscode-editor-background)); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); margin: 6px 0 12px; }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 12px; color: var(--vscode-descriptionForeground); }
+.tab:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.tab.active { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
 ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { padding: 4px 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
@@ -116,6 +120,13 @@ export const ICONS = {
   passCircle: svg('M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1a6 6 0 1 0 0 12A6 6 0 0 0 8 2Zm2.65 3.65a.5.5 0 0 1 .7.7l-4 4a.5.5 0 0 1-.7 0l-2-2a.5.5 0 1 1 .7-.7L7 9.29l3.65-3.64Z'),
   errorCircle: svg('M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM5.65 5.65a.5.5 0 0 1 .7 0L8 7.29l1.65-1.64a.5.5 0 0 1 .7.7L8.71 8l1.64 1.65a.5.5 0 0 1-.7.7L8 8.71l-1.65 1.64a.5.5 0 0 1-.7-.7L7.29 8 5.65 6.35a.5.5 0 0 1 0-.7Z'),
   warningCircle: svg('M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1a6 6 0 1 0 0 12A6 6 0 0 0 8 2Zm-.5 2.5a.5.5 0 0 1 1 0v4a.5.5 0 0 1-1 0v-4ZM8 10.5a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5Z'),
+  chevron: svg('M3.15 5.65a.5.5 0 0 1 .7 0L8 9.79l4.15-4.14a.5.5 0 0 1 .7.7l-4.5 4.5a.5.5 0 0 1-.7 0l-4.5-4.5a.5.5 0 0 1 0-.7Z'),
+  more: svg('M8 2.5A1.25 1.25 0 1 1 8 5a1.25 1.25 0 0 1 0-2.5Zm0 4.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5ZM8 11a1.25 1.25 0 1 1 0 2.5A1.25 1.25 0 0 1 8 11Z'),
+  trash: svg('M6.5 2h3a1 1 0 0 1 1 1v.5H13a.5.5 0 0 1 0 1h-.55l-.7 8.1a1.5 1.5 0 0 1-1.5 1.4h-4.5a1.5 1.5 0 0 1-1.5-1.4l-.7-8.1H3a.5.5 0 0 1 0-1h2.5V3a1 1 0 0 1 1-1Zm0 1v.5h3V3h-3ZM4.55 4.5l.7 8.02c.02.27.24.48.5.48h4.5c.26 0 .48-.2.5-.48l.7-8.02h-6.9Z'),
+  folder: svg('M2 4a1.5 1.5 0 0 1 1.5-1.5h2.6c.4 0 .78.16 1.06.44L8.2 4h4.3A1.5 1.5 0 0 1 14 5.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5V4Z'),
+  commit: svg('M1 7.5h3.04a4 4 0 0 1 7.92 0H15a.5.5 0 0 1 0 1h-3.04a4 4 0 0 1-7.92 0H1a.5.5 0 0 1 0-1ZM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'),
+  inline: svg('M3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9A1.5 1.5 0 0 1 3.5 2Zm0 1a.5.5 0 0 0-.5.5v4h10v-4a.5.5 0 0 0-.5-.5h-9ZM13 8.5H3v4c0 .28.22.5.5.5h9a.5.5 0 0 0 .5-.5v-4Z'),
+  columns: svg('M3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9A1.5 1.5 0 0 1 3.5 2Zm0 1a.5.5 0 0 0-.5.5v9c0 .28.22.5.5.5h4V3h-4Zm5 0v10h4a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-4Z'),
   file: svg('M4 1h5.3L13 4.7V13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 1-2Zm1 1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V5H9.5a.5.5 0 0 1-.5-.5V2H5Zm5 .7V4h1.3L10 2.7Z'),
 };
 

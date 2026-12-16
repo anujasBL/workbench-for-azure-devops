@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+2026-12-16
+
+**Pull request view**, now laid out like the page in Azure DevOps:
+
+- **Fewer buttons**: **Approve ▾** holds the votes, **Complete ▾** holds Complete, Mark as draft and Abandon, and a **⋮** menu holds Check out branch, Open in browser and Refresh. Once you've voted, the button shows your vote.
+- **Files** tab: a folder tree next to the diffs, inline or side by side, with a file filter. Comments on files are shown under their line, where you can reply and resolve. **View** opens the full diff in the editor.
+- **Commits** tab: the pull request's commits by day. Click one, or pick it under **All Changes ▾**, to see only its changes.
+- **New actions**: mark as draft, publish, abandon and reactivate.
+- The page no longer reloads when something changes, so you keep your place and what you were typing.
+
 ## 1.0.1
 2026-12-15
 

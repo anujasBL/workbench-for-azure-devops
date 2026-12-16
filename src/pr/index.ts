@@ -55,7 +55,8 @@ export function registerPullRequests(
   const prs = new PrService(connections);
   const actions = new PrActions(connections, prs);
   const tree = new PrTreeProvider(connections, prs);
-  const overview = new PrOverviewManager(connections, prs, actions);
+  const content = new PrContentProvider(connections);
+  const overview = new PrOverviewManager(connections, prs, actions, content);
   const comments = new PrCommentController(connections, prs);
   const view = vscode.window.createTreeView('adoWorkbench.pullRequests', { treeDataProvider: tree, showCollapseAll: true });
 
@@ -66,7 +67,7 @@ export function registerPullRequests(
     overview,
     comments,
     view,
-    vscode.workspace.registerTextDocumentContentProvider(PR_SCHEME, new PrContentProvider(connections)),
+    vscode.workspace.registerTextDocumentContentProvider(PR_SCHEME, content),
 
     vscode.commands.registerCommand('adoWorkbench.pr.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('adoWorkbench.pr.create', () =>

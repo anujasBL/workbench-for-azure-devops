@@ -8,6 +8,7 @@ import type {
   BuildArtifact,
   BuildDefinitionReference,
   CurrentUser,
+  GitCommit,
   GitPullRequest,
   GitPullRequestChange,
   GitPullRequestIteration,
@@ -140,6 +141,65 @@ export const PR_CHANGES: GitPullRequestChange[] = [
   ['/src/config/defaults.json', 'edit'],
   ['/docs/payments.md', 'edit'],
 ].map(([path, changeType], i) => ({ changeTrackingId: i + 1, changeType, item: { path } }));
+
+const prCommit = (id: string, author: string, comment: string, minutes: number, parent: string): GitCommit => ({
+  commitId: id.padEnd(40, '0'),
+  author: { name: author, date: ago(minutes) },
+  comment,
+  parents: [parent.padEnd(40, '0')],
+});
+
+export const PR_COMMITS: GitCommit[] = [
+  prCommit('3c', 'Jordan Patel', 'Read the retry count from config', 240, '2c'),
+  prCommit('2c', 'Jordan Patel', 'Honor the Retry-After header\n\nThe payment service sends it with every 503.', 310, '1c'),
+  prCommit('1c', 'Jordan Patel', 'Retry failed payment calls with backoff', 26 * 60, 'a1'),
+];
+
+const RETRY = `import { config } from '../config';
+
+const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
+
+/** Calls \`send\` again after a 503, waiting longer each time. */
+export async function withRetry(method: string, send: () => Promise<Response>): Promise<Response> {
+  const attempts = IDEMPOTENT.has(method) ? config.payments.maxRetries : 0;
+  for (let attempt = 0; ; attempt++) {
+    const response = await send();
+    if (response.status !== 503 || attempt >= attempts) {
+      return response;
+    }
+    await delay(retryAfter(response) ?? 250 * 2 ** attempt);
+  }
+}
+`;
+
+const CLIENT = (body: string) => `import { Payment } from './types';
+
+export class PaymentClient {
+  constructor(private readonly baseUrl: string) {}
+
+  async get(id: string): Promise<Payment> {
+${body}
+    if (!response.ok) {
+      throw new PaymentError(response.status);
+    }
+    return response.json();
+  }
+}
+`;
+
+/** [before, after] of each file in the pull request. */
+const FILES: Record<string, [string, string]> = {
+  '/src/payments/PaymentClient.ts': [
+    CLIENT('    const response = await fetch(`${this.baseUrl}/payments/${id}`);'),
+    CLIENT('    const url = `${this.baseUrl}/payments/${id}`;\n    const response = await withRetry(\'GET\', () => fetch(url));').replace("types';\n", "types';\nimport { withRetry } from './retry';\n"),
+  ],
+  '/src/payments/retry.ts': ['', RETRY],
+  '/src/payments/retry.test.ts': ['', "import { withRetry } from './retry';\n\ntest('retries a 503', async () => {\n  const send = responses(503, 200);\n  expect((await withRetry('GET', send)).status).toBe(200);\n});\n"],
+  '/src/config/defaults.json': ['{\n  "payments": {\n    "timeoutSeconds": 30\n  }\n}\n', '{\n  "payments": {\n    "timeoutSeconds": 30,\n    "maxRetries": 3\n  }\n}\n'],
+  '/docs/payments.md': ['# Payments\n\nCalls time out after 30 seconds.\n', '# Payments\n\nCalls time out after 30 seconds. Calls that are safe to repeat are retried up to three times.\n'],
+};
+
+export const fileAt = (path: string, commit: string): string => FILES[path]?.[commit.startsWith('a1') ? 0 : 1] ?? '';
 
 const comment = (id: number, author: IdentityRef, content: string, minutes: number) => ({
   id,

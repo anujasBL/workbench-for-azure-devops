@@ -24,6 +24,10 @@ const answers: Record<string, (...args: never[]) => unknown> = {
   getThreads: () => data.PR_THREADS,
   listPolicyEvaluations: () => data.PR_POLICIES,
   getPullRequestWorkItemRefs: () => data.PR_WORK_ITEM_REFS,
+  getPullRequestCommits: () => data.PR_COMMITS,
+  getCommit: (_repo: string, id: string) => data.PR_COMMITS.find((c) => c.commitId === id),
+  getCommitChanges: () => data.PR_CHANGES.slice(1, 3),
+  getFileContent: (_repo: string, path: string, commit: string) => ({ content: data.fileAt(path, commit), isBinary: false }),
 
   listDefinitions: () => data.DEFINITIONS,
   listBuilds: () => data.BUILDS,

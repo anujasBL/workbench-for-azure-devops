@@ -128,6 +128,37 @@ describe('AdoClient: pull requests', () => {
     });
   });
 
+  it('changes the draft and abandoned state with one PATCH each', async () => {
+    const fake = new FakeFetch(() => json({ pullRequestId: 7 }));
+    const client = makeClient(fake);
+    await client.updatePullRequest('repo-1', 7, { isDraft: true });
+    await client.updatePullRequest('repo-1', 7, { status: 'abandoned' });
+    assert.deepStrictEqual(fake.requests.map((r) => [r.method, pathOf(r.url), JSON.parse(r.body!)]), [
+      ['PATCH', `${REPO_PATH}/7`, { isDraft: true }],
+      ['PATCH', `${REPO_PATH}/7`, { status: 'abandoned' }],
+    ]);
+  });
+
+  it('lists the commits of a pull request across continuation pages', async () => {
+    const fake = new FakeFetch(
+      () => json({ value: [{ commitId: 'b' }] }, 200, { 'x-ms-continuationtoken': 'next' }),
+      () => json({ value: [{ commitId: 'a' }] }),
+    );
+    const commits = await makeClient(fake).getPullRequestCommits('repo-1', 7);
+    assert.deepStrictEqual(commits.map((c) => c.commitId), ['b', 'a']);
+    assert.strictEqual(pathOf(fake.requests[0].url), `${REPO_PATH}/7/commits`);
+    assert.strictEqual(queryOf(fake.requests[1].url).get('continuationToken'), 'next');
+  });
+
+  it('pages through the changes of a commit even when the server returns fewer than asked', async () => {
+    const page = (n: number) => json({ changes: Array.from({ length: n }, (_, i) => ({ changeType: 'edit', item: { path: `/${i}` } })) });
+    const fake = new FakeFetch(() => page(100), () => page(3));
+    const changes = await makeClient(fake).getCommitChanges('repo-1', 'abc');
+    assert.strictEqual(changes.length, 103);
+    assert.strictEqual(pathOf(fake.requests[0].url), '/contoso/My Project/_apis/git/repositories/repo-1/commits/abc/changes');
+    assert.strictEqual(queryOf(fake.requests[1].url).get('skip'), '100');
+  });
+
   it('reads file content at a commit and flags binary files', async () => {
     const fake = new FakeFetch(
       () => json({ path: '/a.ts', content: 'export {}', contentMetadata: { isBinary: false } }),

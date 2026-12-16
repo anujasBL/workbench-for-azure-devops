@@ -1,13 +1,13 @@
 import * as vscode from 'vscode';
-import { PullRequestThread, Vote } from '../api/types';
+import { GitCommit, PullRequestThread, Vote } from '../api/types';
 import { ConnectionManager } from '../connection';
 import { showError } from '../util/errors';
 import { PR_TONE, prTone, stateCategory, stateKey, threadStatusKey, voteKey, workItemTypeKey } from '../util/adoTheme';
+import { log } from '../util/log';
 import { escapeHtml, nonce, sanitizeHtml, WEBVIEW_COMMON_SCRIPT } from '../util/html';
 import { avatar, BASE_CSS, branchChip, ICONS, pill, stateLabel } from '../util/webviewStyle';
 import { identityNames } from './prComments';
 import {
-  changeKind,
   isDiscussionThread,
   isResolved,
   resolveMentions,
@@ -20,13 +20,19 @@ import {
   VOTES,
 } from './prModel';
 import { PrActions } from './prActions';
+import { PrContentProvider } from './prContentProvider';
 import { CHECK_STATE, checksHeadline, completionBlockers, PolicyCheck, summarizeChecks } from './policyModel';
-import { PrService, PrSession } from './prSession';
+import { DiffScope, PrService, PrSession } from './prSession';
+import { actionButtons, commitsPage, diffNote, DiffThread, DiffView, fileDiff, FileDiff, filesPage, VOTE_ICON } from './prView';
+import { PR_VIEW_CSS, PR_VIEW_SCRIPT } from './prViewAssets';
 import { field } from '../workitems/workItemModel';
 
 type Message =
   | { type: 'vote'; vote: Vote }
-  | { type: 'checkout' | 'complete' | 'browser' | 'refresh' }
+  | { type: 'checkout' | 'complete' | 'draft' | 'publish' | 'abandon' | 'reactivate' | 'browser' | 'refresh' }
+  | { type: 'ready'; seq: number }
+  | { type: 'diff'; path: string; view: DiffView; seq: number }
+  | { type: 'scope'; commit: string }
   | { type: 'openFile'; path: string }
   | { type: 'openWorkItem'; id: number }
   | { type: 'openBuild'; id: number }
@@ -34,85 +40,139 @@ type Message =
   | { type: 'comment'; text: string }
   | { type: 'setThreadStatus'; threadId: number; status: 'fixed' | 'active' };
 
+interface Entry {
+  panel: vscode.WebviewPanel;
+  /** What the page shows, and a number that goes up each time it changes. */
+  body: string;
+  seq: number;
+  /** The page's script is running, so updates can be posted to it. */
+  ready: boolean;
+  /** The commit chosen in the Files tab; undefined for all changes. */
+  scope?: DiffScope;
+  scopeSeq: number;
+  commits?: GitCommit[];
+  commitsError?: string;
+  /** Source commit the list of commits was loaded for. */
+  commitsFor?: string;
+}
+
 /**
- * Webview showing a PR's description (rendered Markdown), reviewers, linked
- * work items, changed files and PR-level discussion. A webview is used here
- * because the description is Markdown/HTML that native views cannot render.
+ * Webview laid out like a pull request in Azure DevOps: an Overview tab
+ * (checks, description, reviewers, work items, discussion), a Files tab with a
+ * tree and the diffs, and a Commits tab. A webview is used here because the
+ * description is Markdown/HTML that native views cannot render.
  */
 export class PrOverviewManager implements vscode.Disposable {
-  private readonly panels = new Map<number, vscode.WebviewPanel>();
+  private readonly panels = new Map<number, Entry>();
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
     private readonly connections: ConnectionManager,
     private readonly prs: PrService,
     private readonly actions: PrActions,
+    private readonly content: PrContentProvider,
   ) {
     this.disposables.push(
       prs.onDidUpdate((s) => {
-        const panel = this.panels.get(s.pr.pullRequestId);
-        if (panel) {
-          void this.render(panel, s);
+        const entry = this.panels.get(s.pr.pullRequestId);
+        if (entry) {
+          void this.render(entry, s);
         }
       }),
       connections.onDidChange(() => {
-        this.panels.forEach((p) => p.dispose());
+        [...this.panels.values()].forEach((e) => e.panel.dispose());
         this.panels.clear();
       }),
     );
   }
 
   dispose(): void {
-    this.panels.forEach((p) => p.dispose());
+    [...this.panels.values()].forEach((e) => e.panel.dispose());
     this.disposables.forEach((d) => d.dispose());
   }
 
   async open(prId: number): Promise<void> {
-    let panel = this.panels.get(prId);
-    if (panel) {
-      panel.reveal();
+    let entry = this.panels.get(prId);
+    if (entry) {
+      entry.panel.reveal();
     } else {
-      panel = vscode.window.createWebviewPanel('adoWorkbench.prOverview', `PR #${prId}`, vscode.ViewColumn.Active, {
+      const panel = vscode.window.createWebviewPanel('adoWorkbench.prOverview', `PR #${prId}`, vscode.ViewColumn.Active, {
         enableScripts: true,
         enableCommandUris: false,
         localResourceRoots: [],
         retainContextWhenHidden: false,
       });
-      this.panels.set(prId, panel);
-      const p = panel;
-      p.onDidDispose(() => {
-        if (this.panels.get(prId) === p) {
+      const created: Entry = { panel, body: '', seq: 0, ready: false, scopeSeq: 0 };
+      entry = created;
+      this.panels.set(prId, created);
+      panel.onDidDispose(() => {
+        if (this.panels.get(prId) === created) {
           this.panels.delete(prId);
         }
       });
-      p.webview.onDidReceiveMessage(async (m: Message) => {
+      panel.onDidChangeViewState(() => {
+        if (!panel.visible && created.ready) {
+          // A hidden webview is rebuilt from its html when shown again, so leave the latest page there.
+          created.ready = false;
+          panel.webview.html = shell(panel.webview, created.body, created.seq);
+        }
+      });
+      panel.webview.onDidReceiveMessage(async (m: Message) => {
         try {
           await this.onMessage(prId, m);
         } catch (e) {
           showError('The action failed', e);
         }
       });
-      p.webview.html = shell(p.webview, '<p class="muted">Loading pull request…</p>');
+      this.show(created, '<p class="muted">Loading pull request…</p>');
     }
     try {
       const session = await this.prs.load(prId);
-      await this.render(panel, session);
+      await this.render(entry, session);
     } catch (e) {
-      if (this.isOpen(panel)) {
-        panel.webview.html = shell(panel.webview, `<p class="error">Could not load pull request #${prId}.</p>`);
+      if (this.isOpen(entry)) {
+        this.show(entry, `<p class="error">Could not load pull request #${prId}.</p>`);
       }
       showError(`Could not load pull request #${prId}`, e);
     }
   }
 
-  private isOpen(panel: vscode.WebviewPanel): boolean {
-    return [...this.panels.values()].includes(panel);
+  private isOpen(entry: Entry): boolean {
+    return [...this.panels.values()].includes(entry);
   }
 
   private async onMessage(prId: number, m: Message): Promise<void> {
     const conn = this.connections.connection;
     const session = this.prs.get(prId);
+    const entry = this.panels.get(prId);
     switch (m.type) {
+      case 'ready':
+        if (entry) {
+          entry.ready = true;
+          if (m.seq !== entry.seq) {
+            // The page was rebuilt from older html, for example after moving to another editor group.
+            void entry.panel.webview.postMessage({ type: 'render', html: entry.body, seq: entry.seq });
+          }
+        }
+        return;
+      case 'diff':
+        if (entry && session) {
+          await this.sendDiff(entry, session, m);
+        }
+        return;
+      case 'scope':
+        if (entry && session && typeof m.commit === 'string') {
+          await this.setScope(entry, session, m.commit);
+        }
+        return;
+      case 'draft':
+        return this.actions.markAsDraft(prId);
+      case 'publish':
+        return this.actions.publish(prId);
+      case 'abandon':
+        return this.actions.abandon(prId);
+      case 'reactivate':
+        return this.actions.reactivate(prId);
       case 'vote':
         if (!VOTES.some((v) => v.vote === m.vote)) {
           return;
@@ -125,6 +185,9 @@ export class PrOverviewManager implements vscode.Disposable {
       case 'browser':
         return this.actions.openInBrowser(prId);
       case 'refresh':
+        if (entry?.commitsError) {
+          entry.commitsFor = undefined; // try the list of commits again
+        }
         try {
           await this.prs.load(prId, true);
         } catch (e) {
@@ -133,7 +196,7 @@ export class PrOverviewManager implements vscode.Disposable {
         return;
       case 'openFile':
         if (typeof m.path === 'string') {
-          await this.prs.openDiff(prId, m.path);
+          await this.prs.openDiff(prId, m.path, entry?.scope);
         }
         return;
       case 'openBuild':
@@ -180,7 +243,7 @@ export class PrOverviewManager implements vscode.Disposable {
     } catch (e) {
       // Give the text back so nothing the user typed is lost.
       if (draftId && 'text' in m) {
-        void this.panels.get(prId)?.webview.postMessage({ type: 'restoreDraft', id: draftId, text: m.text });
+        void entry?.panel.webview.postMessage({ type: 'restoreDraft', id: draftId, text: m.text });
       }
       showError('Could not update the discussion', e);
       return;
@@ -192,10 +255,12 @@ export class PrOverviewManager implements vscode.Disposable {
     }
   }
 
-  private async render(panel: vscode.WebviewPanel, s: PrSession): Promise<void> {
-    if (!this.isOpen(panel)) {
+  private async render(entry: Entry, s: PrSession): Promise<void> {
+    if (!this.isOpen(entry)) {
       return;
     }
+    const { panel } = entry;
+    void this.loadCommits(entry, s);
     const pr = s.pr;
     const me = this.connections.connection?.user.id;
     const names = identityNames(s);
@@ -207,13 +272,6 @@ export class PrOverviewManager implements vscode.Disposable {
     const statusTone = pr.status === 'completed' ? 'succeeded' : pr.status === 'active' && !pr.isDraft ? 'running' : 'neutral';
     const canAct = pr.status === 'active';
     const myVote = pr.reviewers.find((r) => r.id === me)?.vote ?? 0;
-
-    const voteButtons = VOTES.map((v) => {
-      const selected = v.vote === myVote && v.vote !== 0;
-      return `<button class="toned tone-${voteKey(v.vote)}${selected ? ' selected' : ''}" data-action="vote" data-vote="${v.vote}" ${
-        canAct ? '' : 'disabled'
-      } title="${escapeHtml(v.label)}">${VOTE_ICON[v.vote] ?? ''}${escapeHtml(v.label)}</button>`;
-    }).join('');
 
     const reviewers = pr.reviewers.length
       ? pr.reviewers
@@ -251,38 +309,26 @@ export class PrOverviewManager implements vscode.Disposable {
         commentCounts.set(loc.path, (commentCounts.get(loc.path) ?? 0) + 1);
       }
     }
-    const files = s.changes.length
-      ? s.changes
-          .map((c) => {
-            const kind = changeKind(c);
-            const count = commentCounts.get(c.item.path);
-            const slash = c.item.path.lastIndexOf('/');
-            const dir = c.item.path.slice(0, slash + 1);
-            const name = c.item.path.slice(slash + 1);
-            return `<li><span class="kind k-${kind}" title="${CHANGE_LABEL[kind].label}">${CHANGE_LABEL[kind].letter}</span><a href="#" class="ellipsis" data-action="openFile" data-path="${escapeHtml(
-              c.item.path,
-            )}" title="${escapeHtml(c.item.path)}"><span class="file-name">${escapeHtml(name)}</span> <span class="muted">${escapeHtml(dir)}</span></a>${
-              count ? ` <span class="badge comments" title="Active comment threads">${ICONS.comment}${count}</span>` : ''
-            }</li>`;
-          })
-          .join('')
-      : '<li class="muted">No file changes</li>';
-
     const checksCard = canAct ? renderChecks(pr, s.checks, s.checksError) : '';
     const headline = canAct ? checksHeadline(summarizeChecks(s.checks ?? []), completionBlockers(pr, s.checks)) : undefined;
 
     const generalThreads = s.threads.filter((t) => isDiscussionThread(t) && !threadLocation(t));
     const discussion = (await Promise.all(generalThreads.map((t) => renderThread(t, names, canAct)))).join('');
-    if (!this.isOpen(panel)) {
-      return; // closed while rendering
+    if (!this.isOpen(entry) || (this.prs.get(pr.pullRequestId) ?? s) !== s) {
+      return; // closed or reloaded while rendering
     }
+    const scope = entry.scope;
+
+    const commentsOnFiles = [...commentCounts.values()].reduce((a, b) => a + b, 0);
+    const tab = (id: string, label: string, count?: number) =>
+      `<button class="tab" role="tab" data-tab="${id}">${label}${count === undefined ? '' : ` <span class="badge">${count}</span>`}</button>`;
 
     const body = `
       <header class="page-header">
         <div class="title-row">
           ${pill(status, statusTone, true)}
-          <h1>${escapeHtml(pr.title)}</h1>
-          <span class="muted pr-id">#${pr.pullRequestId}</span>
+          <h1>${escapeHtml(pr.title)} <span class="muted pr-id">#${pr.pullRequestId}</span></h1>
+          ${actionButtons(pr, myVote)}
         </div>
         <div class="meta">
           <span class="person">${avatar(pr.createdBy.displayName, { small: true })}<strong>${escapeHtml(pr.createdBy.displayName)}</strong></span>
@@ -296,37 +342,144 @@ export class PrOverviewManager implements vscode.Disposable {
           ${pr.autoCompleteSetBy ? pill(`Auto-complete set by ${pr.autoCompleteSetBy.displayName}`, 'running') : ''}
         </div>
       </header>
-      <div class="toolbar">
-        ${voteButtons}
-        <span class="sep"></span>
-        <button data-action="checkout" ${pr.status === 'active' ? '' : 'disabled'}>${ICONS.branch}Check Out</button>
-        <button data-action="complete" class="primary" ${canAct && !pr.isDraft ? '' : 'disabled'}>${ICONS.merge}Complete…</button>
-        <button data-action="browser" title="Open in Browser">${ICONS.external}Open in Browser</button>
-        <button data-action="refresh" title="Refresh">${ICONS.refresh}</button>
-      </div>
-      <div class="layout">
-        <main>
-          ${checksCard}
-          <section class="card"><h2>Description</h2><div class="description untrusted">${description || '<p class="muted">No description.</p>'}</div></section>
-          <section class="card"><h2>Files <span class="badge">${s.changes.length}</span><span class="muted count">iteration ${
-            s.latestIteration.id
-          }</span></h2><ul class="plain files">${files}</ul></section>
-          <section class="card"><h2>Discussion</h2>${discussion || '<p class="muted">No general comments. File comments appear inline in the diffs.</p>'}
-            ${
-              canAct
-                ? `<div class="new-comment"><textarea id="new-comment" data-draft rows="3" placeholder="Add a comment (Markdown supported)"></textarea>
-                   <button data-action="comment" data-restore class="primary">${ICONS.comment}Comment</button></div>`
-                : ''
-            }
-          </section>
-        </main>
-        <aside>
-          <section class="card"><h2>Reviewers</h2><ul class="plain reviewers">${reviewers}</ul></section>
-          <section class="card"><h2>Work items</h2><ul class="plain work-items">${workItems}</ul></section>
-        </aside>
-      </div>`;
-    panel.webview.html = shell(panel.webview, body);
+      <nav class="tabs pr-tabs" role="tablist">${tab('overview', 'Overview')}${tab('files', 'Files', s.changes.length)}${tab('commits', 'Commits', entry.commits?.length)}</nav>
+      <section class="tab-page" data-page="overview">
+        <div class="layout">
+          <main>
+            ${checksCard}
+            <section class="card"><h2>Description</h2><div class="description untrusted">${description || '<p class="muted">No description.</p>'}</div></section>
+            <section class="card"><h2>Discussion</h2>${
+              commentsOnFiles ? `<p class="muted"><a href="#" data-tab="files">${commentsOnFiles} active comment thread${commentsOnFiles === 1 ? '' : 's'} on files</a></p>` : ''
+            }${discussion || '<p class="muted">No general comments.</p>'}
+              ${
+                canAct
+                  ? `<div class="new-comment"><textarea id="new-comment" data-draft rows="3" placeholder="Add a comment (Markdown supported)"></textarea>
+                     <button data-action="comment" data-restore class="primary">${ICONS.comment}Comment</button></div>`
+                  : ''
+              }
+            </section>
+          </main>
+          <aside>
+            <section class="card"><h2>Reviewers</h2><ul class="plain reviewers">${reviewers}</ul></section>
+            <section class="card"><h2>Work items</h2><ul class="plain work-items">${workItems}</ul></section>
+          </aside>
+        </div>
+      </section>
+      <section class="tab-page" data-page="files" data-shown="${escapeHtml(scope?.headCommit ?? '')}" hidden>${filesPage({
+        repoName: pr.repository.name,
+        changes: (scope ?? s).changes,
+        comments: scope ? new Map() : commentCounts,
+        commit: scope?.commit,
+        commits: entry.commits ?? [],
+      })}</section>
+      <section class="tab-page" data-page="commits" hidden>${commitsPage(entry.commits, entry.commitsError)}</section>`;
+    this.show(entry, body);
   }
+
+  /** The first page is set as html; later ones are posted, so scrolling and typed text survive. */
+  private show(entry: Entry, body: string): void {
+    entry.body = body;
+    entry.seq++;
+    if (entry.panel.visible && entry.ready) {
+      void entry.panel.webview.postMessage({ type: 'render', html: body, seq: entry.seq });
+    } else {
+      entry.ready = false;
+      entry.panel.webview.html = shell(entry.panel.webview, body, entry.seq);
+    }
+  }
+
+  /** Commits are only needed by two of the tabs, so they are loaded after the page is shown. */
+  private async loadCommits(entry: Entry, s: PrSession): Promise<void> {
+    const conn = this.connections.connection;
+    if (!conn || entry.commitsFor === s.headCommit) {
+      return;
+    }
+    entry.commitsFor = s.headCommit;
+    let commits: GitCommit[] | undefined;
+    let error: string | undefined;
+    try {
+      commits = await conn.client.getPullRequestCommits(s.repoId, s.pr.pullRequestId);
+    } catch (e) {
+      log.warn(`Could not list the commits of PR ${s.pr.pullRequestId}: ${e instanceof Error ? e.message : String(e)}`);
+      error = 'The commits could not be loaded. Use Refresh to try again.';
+    }
+    if (entry.commitsFor !== s.headCommit) {
+      return; // new commits were pushed meanwhile
+    }
+    entry.commits = commits;
+    entry.commitsError = error;
+    await this.render(entry, this.prs.get(s.pr.pullRequestId) ?? s);
+  }
+
+  /** Shows all changes, or only those of one commit. */
+  private async setScope(entry: Entry, s: PrSession, commitId: string): Promise<void> {
+    const request = ++entry.scopeSeq;
+    let scope: DiffScope | undefined;
+    if (commitId) {
+      if (!entry.commits?.some((c) => c.commitId === commitId)) {
+        return;
+      }
+      try {
+        scope = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Loading commit' }, () =>
+          this.prs.commitScope(s.repoId, commitId),
+        );
+      } catch (e) {
+        showError(`Could not load commit ${commitId.slice(0, 8)}`, e);
+        return;
+      }
+    }
+    if (request === entry.scopeSeq) {
+      entry.scope = scope;
+      await this.render(entry, this.prs.get(s.pr.pullRequestId) ?? s);
+    }
+  }
+
+  private async sendDiff(entry: Entry, s: PrSession, m: { path: string; view: DiffView; seq: number }): Promise<void> {
+    const scope = entry.scope;
+    const change = (scope ?? s).changes.find((c) => c.item.path === m.path);
+    if (!change || m.seq !== entry.seq) {
+      return;
+    }
+    const view: DiffView = m.view === 'split' ? 'split' : 'inline';
+    let diff: FileDiff;
+    try {
+      const { left, right } = this.prs.diffSides(scope ?? s, change);
+      const [before, after, threads] = await Promise.all([
+        this.content.read(s.repoId, left.path, left.commit),
+        this.content.read(s.repoId, right.path, right.commit),
+        scope ? [] : fileThreads(s, m.path),
+      ]);
+      diff = fileDiff(before, after, view, threads);
+    } catch (e) {
+      log.warn(`Could not show the changes in ${m.path}: ${e instanceof Error ? e.message : String(e)}`);
+      diff = { html: diffNote('The changes could not be loaded. Use View to open them in an editor, or Refresh to try again.'), added: 0, deleted: 0 };
+    }
+    if (this.isOpen(entry)) {
+      void entry.panel.webview.postMessage({ type: 'diff', path: m.path, view, seq: m.seq, ...diff });
+    }
+  }
+}
+
+/** Comments on one file. Resolved ones are folded up. */
+async function fileThreads(s: PrSession, path: string): Promise<DiffThread[]> {
+  const names = identityNames(s);
+  const canAct = s.pr.status === 'active';
+  const threads = s.threads.filter((t) => isDiscussionThread(t) && t.threadContext?.filePath === path);
+  return Promise.all(
+    threads.map(async (t) => {
+      const at = threadLocation(t);
+      const ctx = t.threadContext;
+      const html = await renderThread(t, names, canAct);
+      const author = visibleComments(t)[0].author.displayName;
+      return {
+        side: at?.side ?? 'right',
+        line: at && (ctx?.rightFileStart || ctx?.leftFileStart) ? at.endLine + 1 : undefined,
+        html: isResolved(t.status)
+          ? `<details class="resolved-thread"><summary>${escapeHtml(`${threadStatusLabel(t.status)}: comment by ${author}`)}</summary>${html}</details>`
+          : html,
+      };
+    }),
+  );
 }
 
 /**
@@ -402,7 +555,7 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function shell(webview: vscode.Webview, body: string): string {
+function shell(webview: vscode.Webview, body: string, seq: number): string {
   const n = nonce();
   const csp = [
     "default-src 'none'",
@@ -415,27 +568,12 @@ function shell(webview: vscode.Webview, body: string): string {
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style nonce="${n}">${CSS}</style></head>
-<body>${body}
+<body data-seq="${seq}"><div id="root">${body}</div>
 <script nonce="${n}">${SCRIPT}</script></body></html>`;
 }
 
-const VOTE_ICON: Record<number, string> = {
-  10: ICONS.check,
-  5: ICONS.checkAll,
-  [-5]: ICONS.clock,
-  [-10]: ICONS.close,
-  0: ICONS.reset,
-};
-
-/** Same letters as the Source Control view. */
-const CHANGE_LABEL: Record<string, { letter: string; label: string }> = {
-  add: { letter: 'A', label: 'Added' },
-  edit: { letter: 'M', label: 'Modified' },
-  delete: { letter: 'D', label: 'Deleted' },
-  rename: { letter: 'R', label: 'Renamed' },
-};
-
-const CSS = `${BASE_CSS}
+const CSS = `${BASE_CSS}${PR_VIEW_CSS}
+body { max-width: none; } .tab-page[data-page="overview"], .tab-page[data-page="commits"] { max-width: 1200px; }
 .card.checks { border-left: 3px solid var(--tone); }
 .card.checks h2 { display: flex; align-items: center; gap: 10px; }
 li.check { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
@@ -443,17 +581,10 @@ li.check:last-child { border-bottom: none; }
 .check-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; background: var(--tone); font-size: 0.85em; }
 .check-text { flex: 1; min-width: 0; }
 .check-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
-.small { font-size: 0.85em; }
-.title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.title-row h1 { font-size: 1.6em; font-weight: 600; margin: 0; }
-.pr-id { font-size: 1.3em; }
+.title-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; } .title-row > .pill { margin-top: 6px; }
+.title-row h1 { flex: 1 1 320px; min-width: 0; font-size: 1.6em; font-weight: 600; line-height: 1.3; margin: 0; }
+.pr-id { font-weight: normal; }
 .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.files li { gap: 10px; }
-.kind { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; font-family: var(--vscode-editor-font-family); font-size: 0.8em; font-weight: 700; color: #fff; flex: none; }
-.k-add { background: var(--vscode-gitDecoration-addedResourceForeground, #587c0c); } .k-delete { background: var(--vscode-gitDecoration-deletedResourceForeground, #ad0707); }
-.k-rename { background: var(--vscode-gitDecoration-renamedResourceForeground, #007100); } .k-edit { background: var(--vscode-gitDecoration-modifiedResourceForeground, #895503); }
-.file-name { color: var(--vscode-foreground); font-weight: 600; }
-.badge.comments { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; } .badge.comments .icon { width: 11px; height: 11px; fill: currentColor; }
 .reviewers li { padding: 6px 0; } .reviewer { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
 .vote-text { font-size: 0.85em; color: var(--tone); }
 .vote-text.tone-neutral { color: var(--vscode-descriptionForeground); }
@@ -465,7 +596,7 @@ li.check:last-child { border-bottom: none; }
 .reply textarea, .new-comment textarea { flex-basis: 100%; }
 `;
 
-const SCRIPT = `${WEBVIEW_COMMON_SCRIPT}
+const SCRIPT = `${WEBVIEW_COMMON_SCRIPT}${PR_VIEW_SCRIPT}
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
   // Content from Azure DevOps lives in .untrusted and can never trigger actions.
@@ -489,7 +620,7 @@ document.addEventListener('click', (ev) => {
       break;
     }
     case 'setThreadStatus': vscode.postMessage({ type: 'setThreadStatus', threadId: Number(el.dataset.thread), status: el.dataset.status }); break;
-    case 'checkout': case 'complete': case 'browser': case 'refresh': vscode.postMessage({ type: action }); break;
+    case 'checkout': case 'complete': case 'draft': case 'publish': case 'abandon': case 'reactivate': case 'browser': case 'refresh': vscode.postMessage({ type: action }); break;
   }
 });
 `;

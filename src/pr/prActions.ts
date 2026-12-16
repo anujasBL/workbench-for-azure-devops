@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { isAdoError } from '../api/errors';
-import { CompletionOptions, GitPullRequest, MergeStrategy, Vote } from '../api/types';
+import { CompletionOptions, GitPullRequest, MergeStrategy, PullRequestUpdate, Vote } from '../api/types';
 import { ConnectionManager } from '../connection';
 import { showError } from '../util/errors';
 import { log } from '../util/log';
@@ -52,6 +52,42 @@ export class PrActions {
       await this.prs.refreshPullRequest(prId);
     } catch (e) {
       showError('Could not record your vote', e);
+    }
+  }
+
+  /** Asks first: Azure DevOps removes all votes when a pull request becomes a draft. */
+  async markAsDraft(prId: number): Promise<void> {
+    if (await confirm(`Mark pull request #${prId} as a draft?`, 'Mark as Draft', 'Existing votes are removed, and it cannot be completed until it is published again.')) {
+      await this.update(prId, { isDraft: true }, 'Marked as draft');
+    }
+  }
+
+  publish(prId: number): Promise<void> {
+    return this.update(prId, { isDraft: false }, 'Published');
+  }
+
+  async abandon(prId: number): Promise<void> {
+    if (await confirm(`Abandon pull request #${prId}?`, 'Abandon', 'It is closed without merging. You can reactivate it later.')) {
+      await this.update(prId, { status: 'abandoned' }, 'Abandoned');
+    }
+  }
+
+  reactivate(prId: number): Promise<void> {
+    return this.update(prId, { status: 'active' }, 'Reactivated');
+  }
+
+  private async update(prId: number, update: PullRequestUpdate, done: string): Promise<void> {
+    const conn = this.connections.connection;
+    if (!conn) {
+      return;
+    }
+    try {
+      await conn.client.updatePullRequest(conn.repo.id, prId, update);
+      vscode.window.setStatusBarMessage(`$(check) ${done}: pull request #${prId}`, 4000);
+      await this.prs.refreshPullRequest(prId);
+      void vscode.commands.executeCommand('adoWorkbench.pr.refresh');
+    } catch (e) {
+      showError(`Could not update pull request #${prId}`, e);
     }
   }
 
@@ -231,4 +267,8 @@ export class PrActions {
       }
     }
   }
+}
+
+async function confirm(question: string, action: string, detail: string): Promise<boolean> {
+  return (await vscode.window.showWarningMessage(question, { modal: true, detail }, action)) === action;
 }
