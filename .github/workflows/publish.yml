@@ -1,18 +1,21 @@
-# Publishes the extension to the Visual Studio Marketplace with Trusted Publishing (OIDC).
-# No token is stored in the repository. The Marketplace publisher "semindra-labs" must have a
-# Trusted Publishing policy for this repository and the workflow file "publish.yml".
-# Runs only when started by hand: Actions > Publish to Marketplace > Run workflow.
-name: Publish to Marketplace
+# Publishes the extension to the Visual Studio Marketplace and Open VSX with Trusted Publishing (OIDC).
+# No token is stored in the repository. Both registries trust this repository and the workflow file
+# name "publish.yml", so renaming this file breaks publishing until both registrations are updated.
+# Runs only when started by hand: Actions > Publish extension > Run workflow.
+#
+# The registries are published to independently. A registry that already has the version is skipped,
+# so if one of them fails, the workflow can simply be run again.
+name: Publish extension
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,4 +24,39 @@ jobs:
       - run: npm ci
       # Typecheck, unit tests, production bundle and releases/ado-workbench-<version>.vsix.
       - run: npm run package
-      - run: npx vsce publish --oidc --packagePath releases/ado-workbench-*.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: releases/ado-workbench-*.vsix
+          if-no-files-found: error
+
+  # Only the publish jobs can request an OIDC token. They use the VSIX from the build job as is.
+  marketplace:
+    name: Visual Studio Marketplace
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath ado-workbench-*.vsix
+
+  open-vsx:
+    name: Open VSX
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - run: npx --yes ovsx@1.5.0 publish --trusted-publishing --skip-duplicate --packagePath ado-workbench-*.vsix

@@ -24,7 +24,7 @@ The extension reads the git remote of the folder you have open, works out the or
 
 ## Install
 
-1. In VS Code, open the Extensions view, search for **Workbench for Azure DevOps** and click **Install**, or install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=semindra-labs.ado-workbench).
+1. In VS Code, open the Extensions view, search for **Workbench for Azure DevOps** and click **Install**, or install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=semindra-labs.ado-workbench) or [Open VSX](https://open-vsx.org/extension/semindra-labs/ado-workbench).
 
    From a terminal: `code --install-extension semindra-labs.ado-workbench`
 2. Open a folder whose git remote points at Azure DevOps.
@@ -441,16 +441,19 @@ To try a build without the Marketplace, install the VSIX: `code --install-extens
 
 ### Publishing
 
-The extension is published as `semindra-labs.ado-workbench` by the **Publish to Marketplace** GitHub Actions workflow ([.github/workflows/publish.yml](.github/workflows/publish.yml)). It uses Marketplace Trusted Publishing (OIDC), so no token is stored anywhere.
+The extension is published as `semindra-labs.ado-workbench` to the Visual Studio Marketplace and Open VSX by the **Publish extension** GitHub Actions workflow ([.github/workflows/publish.yml](.github/workflows/publish.yml)). It uses Trusted Publishing (OIDC) for both, so no token is stored anywhere.
 
-One-time setup: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **semindra-labs** publisher, select **Trusted Publishing**, and create a policy with repository owner `semindra-labs`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment.
+One-time setup, with repository owner `semindra-labs`, repository `workbench-for-azure-devops`, workflow `publish.yml` and no environment in both places:
+
+- **Visual Studio Marketplace**: on the [publisher management page](https://marketplace.visualstudio.com/manage), open the **semindra-labs** publisher, select **Trusted Publishing** and create a policy.
+- **Open VSX**: in [Settings > Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers), pick the **semindra-labs** namespace and register a trusted publisher for the extension.
 
 To release:
 
 1. Update `version` in `package.json` and add the section to `CHANGELOG.md`. Commit, tag `vX.Y.Z` and push.
-2. In GitHub, open **Actions > Publish to Marketplace > Run workflow** on `main`. It runs the typecheck and unit tests, builds `releases/ado-workbench-<version>.vsix` and publishes it.
+2. In GitHub, open **Actions > Publish extension > Run workflow** on `main`. It runs the typecheck and unit tests, builds `releases/ado-workbench-<version>.vsix` and publishes that file to both registries. A registry that already has the version is skipped, so if one fails you can run the workflow again.
 
-To publish from your own machine instead, run `npm run package` and upload `releases/ado-workbench-<version>.vsix` on the publisher management page. Global personal access tokens were retired on 1 December 2026, so `vsce login` with a PAT is not recommended.
+To publish from your own machine instead, run `npm run package` and upload `releases/ado-workbench-<version>.vsix` on the publisher management page and on Open VSX. Global personal access tokens were retired on 1 December 2026, so `vsce login` with a PAT is not recommended.
 
 ### Icons
 
