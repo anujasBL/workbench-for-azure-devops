@@ -1,14 +1,26 @@
 # Publishes the extension to the Visual Studio Marketplace and Open VSX with Trusted Publishing (OIDC).
 # No token is stored in the repository. Both registries trust this repository and the workflow file
 # name "publish.yml", so renaming this file breaks publishing until both registrations are updated.
-# Runs only when started by hand: Actions > Publish extension > Run workflow.
+# Runs when a push to main changes package.json (where the version is) or this file, and when started
+# by hand: Actions > Publish extension > Run workflow. Pushing a new version to main releases it.
 #
 # The registries are published to independently. A registry that already has the version is skipped,
-# so if one of them fails, the workflow can simply be run again.
+# so a change to package.json that keeps the version is built but not published, and
+# if one of them fails, the workflow can simply be run again.
 name: Publish extension
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - .github/workflows/publish.yml
   workflow_dispatch:
+
+# One release at a time. A run that has started is never cancelled halfway.
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 permissions:
   contents: read

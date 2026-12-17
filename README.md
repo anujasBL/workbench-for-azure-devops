@@ -466,8 +466,8 @@ One-time setup, with repository owner `semindra-labs`, repository `workbench-for
 
 To release:
 
-1. Update `version` in `package.json` and add the section to `CHANGELOG.md`. Commit, tag `vX.Y.Z` and push.
-2. In GitHub, open **Actions > Publish extension > Run workflow** on `main`. It runs the typecheck and unit tests, builds `releases/ado-workbench-<version>.vsix` and publishes that file to both registries. A registry that already has the version is skipped, so if one fails you can run the workflow again.
+1. Update `version` in `package.json` and `package-lock.json`, and add the section to `CHANGELOG.md`. Commit and tag `vX.Y.Z`.
+2. Push to `main`. **This releases the new version**: a push that changes `package.json` starts the workflow. It runs the typecheck and unit tests, builds `releases/ado-workbench-<version>.vsix` and publishes that file to both registries. A registry that already has the version is skipped, so if one fails you can run the workflow again from **Actions > Publish extension > Run workflow**.
 
 To publish from your own machine instead, run `npm run package` and upload `releases/ado-workbench-<version>.vsix` on the publisher management page and on Open VSX. Global personal access tokens were retired on 1 December 2026, so `vsce login` with a PAT is not recommended.
 
