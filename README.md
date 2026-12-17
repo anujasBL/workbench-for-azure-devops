@@ -1,12 +1,23 @@
 # Workbench for Azure DevOps
 
-Create and review pull requests, see what blocks them, watch pipelines, run classic releases, work your sprint and get notified, for **Azure DevOps Services** (dev.azure.com) without leaving VS Code.
+Azure DevOps pull requests, pipelines, releases, work items and sprints in VS Code, for **Azure DevOps Services** (dev.azure.com).
+
+![A tour of the extension: the side bar, a pull request with the checks that block it, its changed files, a pipeline run waiting for approval, a classic release and a work item](media/promo/tour.gif)
+
+*The tour and the screenshots use sample data.*
+
+- **See why a pull request can't complete.** Failed builds, missing reviewers, open comments and other branch policies are in one list.
+- **Review in the editor.** Read the diffs, comment on a line, reply, resolve, vote and complete.
+- **Go from a failed build to the line that broke it.** Errors and log entries link to your local files.
+- **Approve deployments.** YAML pipeline approvals and classic release approvals waiting for you are at the top of their views.
+- **Work your sprint.** Create, edit and link work items, change their state, and start a branch from one.
+- **Get notified** when your run finishes, someone votes, or a review or release approval is waiting for you.
+
+It is free and open source (MIT), and sends no telemetry.
 
 The extension reads the git remote of the folder you have open, works out the organization, project and repository, and signs you in with your Microsoft account. You don't need to configure anything for a repository hosted on dev.azure.com or visualstudio.com.
 
 ![The Azure DevOps side bar in VS Code with its five views open (Pull Requests, Pipelines, Releases, Work Items and Sprint), next to a pull request that shows why it cannot complete yet](media/screenshots/side-bar.png)
-
-*Screenshots use sample data.*
 
 - [Install](#install)
 - [Sign in](#sign-in)
@@ -20,6 +31,7 @@ The extension reads the git remote of the folder you have open, works out the or
 - [Privacy and security](#privacy-and-security)
 - [Limitations](#limitations)
 - [Troubleshooting](#troubleshooting)
+- [Feedback](#feedback)
 - [Development](#development)
 
 ## Install
@@ -410,6 +422,10 @@ Known gaps:
 - **403 / "missing a required scope".** Your token is missing one of the scopes listed in [Personal access token](#personal-access-token). If only the Releases view shows *No access*, the token is missing the Release scope. If the Sprint view shows *No access to teams or sprints*, or no reviewers are offered when creating a pull request, the token is missing **Project and Team: Read**.
 - **Checks say "Branch policies could not be loaded".** The policy API needs Code (read). The rest of the pull request still works.
 - **Details.** **Azure DevOps: Show Output** opens the extension's log. To see each request, set the log level to *Debug* (Command Palette: **Developer: Set Log Level…**).
+
+## Feedback
+
+Found a bug, or missing something you use on the web? [Open an issue](https://github.com/semindra-labs/workbench-for-azure-devops/issues). If the extension is useful to you, a [review on the Marketplace](https://marketplace.visualstudio.com/items?itemName=semindra-labs.ado-workbench&ssr=false#review-details) helps other Azure DevOps users find it.
 
 ## Development
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+2026-12-17
+
+- The extension is now listed as **Workbench for Azure DevOps: Pull Requests, Pipelines, Boards**. Its ID is still `semindra-labs.ado-workbench`, so you get this update as usual.
+- The Marketplace page starts with a short tour and a summary of what the extension does, and the extension is easier to find in search. Nothing else has changed.
+
 ## 1.1.0
 2026-12-16
 

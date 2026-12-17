@@ -1,8 +1,8 @@
 {
   "name": "ado-workbench",
-  "displayName": "Workbench for Azure DevOps",
-  "description": "Create and review pull requests, see why they cannot complete, watch pipelines, run releases, work your sprint and get notified, for Azure DevOps Services without leaving VS Code.",
-  "version": "1.1.0",
+  "displayName": "Workbench for Azure DevOps: Pull Requests, Pipelines, Boards",
+  "description": "Azure DevOps pull requests, pipelines, releases, boards and sprints in VS Code. Review and complete PRs, see what blocks them, approve deployments, run pipelines and update work items.",
+  "version": "1.1.1",
   "publisher": "semindra-labs",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -25,16 +25,31 @@
   },
   "categories": [
     "SCM Providers",
-    "Other"
+    "Azure"
   ],
   "keywords": [
     "azure devops",
+    "azure-devops",
+    "ado",
+    "azdo",
+    "vsts",
+    "azure repos",
+    "azure pipelines",
+    "azure boards",
     "pull request",
+    "pull requests",
+    "code review",
+    "pr review",
     "pipelines",
+    "ci/cd",
+    "release pipeline",
+    "releases",
+    "deployment",
+    "approvals",
     "work items",
     "boards",
-    "releases",
     "sprint",
+    "devops",
     "notifications"
   ],
   "extensionKind": [
