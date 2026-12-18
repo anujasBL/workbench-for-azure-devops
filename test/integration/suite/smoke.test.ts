@@ -53,4 +53,30 @@ describe('Workbench for Azure DevOps smoke test', () => {
     const missing = pkg.contributes.commands.map((c) => c.command).filter((c) => !registered.has(c));
     assert.deepStrictEqual(missing, []);
   });
+
+  // Wiki pages rely on these built-in commands to open read-only until Edit is clicked.
+  it('can lock and unlock an editor for the session', async () => {
+    const folder = vscode.workspace.workspaceFolders![0].uri;
+    const uri = vscode.Uri.joinPath(folder, 'readonly-check.md');
+    await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode('# Page\n'));
+    const editor = await vscode.window.showTextDocument(uri);
+
+    // The type command is what the keyboard sends; extension API edits are not blocked by read-only.
+    const typeX = async () => {
+      editor.selection = new vscode.Selection(0, 0, 0, 0);
+      await vscode.commands.executeCommand('type', { text: 'x' });
+    };
+
+    await vscode.commands.executeCommand('workbench.action.files.setActiveEditorReadonlyInSession');
+    await typeX();
+    assert.strictEqual(editor.document.getText(), '# Page\n', 'typing in a read-only editor changes nothing');
+
+    await vscode.commands.executeCommand('workbench.action.files.setActiveEditorWriteableInSession');
+    await typeX();
+    assert.strictEqual(editor.document.getText(), 'x# Page\n', 'typing in an unlocked editor works');
+
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    await vscode.workspace.fs.delete(uri);
+  });
 });

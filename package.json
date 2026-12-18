@@ -937,6 +937,24 @@
         "title": "Open Wiki in Browser",
         "category": "Azure DevOps",
         "icon": "$(link-external)"
+      },
+      {
+        "command": "adoWorkbench.wiki.edit",
+        "title": "Edit Wiki Page",
+        "category": "Azure DevOps",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "adoWorkbench.wiki.save",
+        "title": "Save Wiki Page",
+        "category": "Azure DevOps",
+        "icon": "$(save)"
+      },
+      {
+        "command": "adoWorkbench.wiki.discard",
+        "title": "Discard Wiki Page Changes",
+        "category": "Azure DevOps",
+        "icon": "$(discard)"
       }
     ],
     "menus": {
@@ -1220,6 +1238,18 @@
         {
           "command": "adoWorkbench.wiki.openInBrowser",
           "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.wiki.edit",
+          "when": "resourceScheme == adowiki && activeEditorIsReadonly"
+        },
+        {
+          "command": "adoWorkbench.wiki.save",
+          "when": "resourceScheme == adowiki && !activeEditorIsReadonly"
+        },
+        {
+          "command": "adoWorkbench.wiki.discard",
+          "when": "resourceScheme == adowiki && !activeEditorIsReadonly"
         }
       ],
       "view/title": [
@@ -1793,6 +1823,21 @@
         }
       ],
       "editor/title": [
+        {
+          "command": "adoWorkbench.wiki.edit",
+          "when": "resourceScheme == adowiki && activeEditorIsReadonly",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.wiki.save",
+          "when": "resourceScheme == adowiki && !activeEditorIsReadonly",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.wiki.discard",
+          "when": "resourceScheme == adowiki && !activeEditorIsReadonly",
+          "group": "navigation@2"
+        },
         {
           "command": "adoWorkbench.wiki.openInBrowser",
           "when": "resourceScheme == adowiki",

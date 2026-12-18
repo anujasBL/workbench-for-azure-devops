@@ -4,8 +4,8 @@
 2026-12-18
 
 - **Wiki view**: the project wiki and code wikis, with their pages in the same order as in Azure DevOps.
-  - Click a page to open it as Markdown in the editor, and use **Open Preview** to see it rendered.
-  - Save (Ctrl+S) to update the page in Azure DevOps. In a code wiki, each save is a commit to the wiki's branch.
+  - Click a page to open it as Markdown in the editor, and use **Open Preview** to see it rendered. Pages open read-only, so they can't be changed by accident.
+  - Click **Edit** to change a page, then **Save** to update it in Azure DevOps, or **Discard Changes**. In a code wiki, each save is a commit to the wiki's branch.
   - A save is rejected if someone else changed the page after you opened it, so their changes are never overwritten.
   - **New Wiki Page…** adds a page at the top level or inside another page. **Open Wiki in Browser** opens a wiki or page in Azure DevOps.
 - If you sign in with a personal access token, add the **Wiki: Read & write** scope to use the Wiki view.

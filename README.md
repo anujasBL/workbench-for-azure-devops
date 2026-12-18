@@ -341,8 +341,9 @@ Drag-and-drop between columns is out of scope; use **Change State**.
 
 The **Wiki** view shows the project wiki and any code wikis (wikis published from a folder of a repository), with their pages in the same order as in Azure DevOps.
 
-- Click a page to open it as a Markdown file in the editor. Use VS Code's **Open Preview** (the preview icon in the editor title) to see it rendered.
-- Save with **Ctrl+S** (**Cmd+S** on macOS) to update the page in Azure DevOps. In a code wiki, each save is a commit to the wiki's branch.
+- Click a page to open it as a Markdown file in the editor. It opens read-only, so it can't be changed by accident. Use VS Code's **Open Preview** (the preview icon in the editor title) to see it rendered.
+- Click **Edit** (the pencil in the editor title) to change the page. **Save** updates the page in Azure DevOps and locks it again; **Discard Changes** goes back to the version you opened. **Ctrl+S** (**Cmd+S** on macOS) also saves, and keeps the page open for editing. In a code wiki, each save is a commit to the wiki's branch.
+- A page you add with **New Wiki Page…** opens ready to edit.
 - A save is rejected if someone else changed the page after you opened it, so their changes are never overwritten. Copy your text, use **Revert File** to load their version, and add your changes again.
 - **New Wiki Page…**: the + icon in the view title adds a page at the top level. On a wiki or a page (right-click, or the + button on the row), it adds a page inside it.
 - **Open Wiki in Browser**: in the view's **…** menu, on a wiki or page, and in the editor title of an open page.

@@ -3,6 +3,7 @@ import { isAdoError } from '../api/errors';
 import { WikiV2 } from '../api/types';
 import { ConnectionManager } from '../connection';
 import { showError } from '../util/errors';
+import { WikiEditing } from './wikiEditing';
 import { WikiFileSystem } from './wikiFileSystem';
 import { childPagePath, findPage, pageName, pageWebUrl, uriPathToPagePath, validatePageName, WIKI_SCHEME } from './wikiModel';
 import { pageUri, WikiCatalog, WikiTreeNode, WikiTreeProvider } from './wikiTree';
@@ -13,6 +14,7 @@ export function registerWiki(context: vscode.ExtensionContext, connections: Conn
   const catalog = new WikiCatalog(connections);
   const tree = new WikiTreeProvider(connections, catalog);
   const fs = new WikiFileSystem(catalog);
+  const editing = new WikiEditing();
   const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: tree, showCollapseAll: true });
 
   /** A wiki from a tree node, or picked from the project's wikis. */
@@ -39,6 +41,7 @@ export function registerWiki(context: vscode.ExtensionContext, connections: Conn
     catalog,
     tree,
     fs,
+    editing,
     view,
     vscode.workspace.registerFileSystemProvider(WIKI_SCHEME, fs, { isCaseSensitive: false }),
     // Closing a page forgets its version, so opening it again shows the latest text.
@@ -85,7 +88,9 @@ export function registerWiki(context: vscode.ExtensionContext, connections: Conn
           conn.client.putWikiPage(found.location, path, '', { comment: `Added ${name}` }),
         );
         tree.refreshWiki(wiki.id);
-        await vscode.window.showTextDocument(pageUri(wiki, path), { preview: false });
+        const uri = pageUri(wiki, path);
+        editing.startEditing(uri); // a new page opens ready to write
+        await vscode.window.showTextDocument(uri, { preview: false });
       } catch (e) {
         showError(
           isAdoError(e) && e.status === 412 ? 'Could not add the page: a page with that name already exists' : 'Could not add the page',
