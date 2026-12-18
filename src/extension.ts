@@ -8,6 +8,7 @@ import { registerPullRequests } from './pr';
 import { registerReleases } from './releases';
 import { registerSprint } from './sprint';
 import { log } from './util/log';
+import { registerWiki } from './wiki';
 import { registerWorkItems } from './workitems';
 
 /** Returned from activate() so the extension-host smoke tests can observe state. Not a public API. */
@@ -29,6 +30,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const releases = registerReleases(context, connections);
   const workItems = registerWorkItems(context, connections);
   registerSprint(context, connections, workItems.actions, workItems.editor);
+  registerWiki(context, connections);
   registerNotifications(context, connections, {
     pullRequests: pullRequests.view,
     pipelines: pipelines.view,

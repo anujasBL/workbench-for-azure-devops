@@ -53,6 +53,8 @@ import {
   TeamMember,
   TeamSettingsIteration,
   WebApiTeam,
+  WikiPage,
+  WikiV2,
 } from './types';
 
 export interface PullRequestSearch {
@@ -803,6 +805,66 @@ export class AdoClient {
       body: { status, comments: comments ?? '' },
     });
   }
+
+  // -------------------------------------------------------------------- wiki
+
+  /** The project wiki, if the project has one, and the code wikis published from its repositories. */
+  async listWikis(): Promise<WikiV2[]> {
+    return listOf(await this.http.request<{ value: WikiV2[] } | WikiV2[]>(this.p('wiki/wikis')));
+  }
+
+  /** Every page of a wiki, without content, as a tree under the root page. */
+  getWikiPageTree(wiki: WikiLocation): Promise<WikiPage> {
+    return this.http.request<WikiPage>(this.wikiPages(wiki), {
+      query: { path: '/', recursionLevel: 'full', includeContent: false, ...wikiVersionQuery(wiki) },
+    });
+  }
+
+  /** One page with its markdown, and the ETag that a later update must send. */
+  async getWikiPage(wiki: WikiLocation, path: string): Promise<{ page: WikiPage; eTag?: string }> {
+    const res = await this.http.requestRaw<WikiPage>(this.wikiPages(wiki), {
+      query: { path, includeContent: true, ...wikiVersionQuery(wiki) },
+    });
+    return { page: res.data, eTag: res.headers.get('etag') ?? undefined };
+  }
+
+  /**
+   * Creates a page, or updates one when eTag (from when it was read) is given.
+   * Fails with a 'conflict' error when the page changed since it was read, or
+   * when a page to create already exists, so nothing is overwritten. In a code
+   * wiki the change is a commit to the wiki's branch, with comment as its message.
+   */
+  async putWikiPage(
+    wiki: WikiLocation,
+    path: string,
+    content: string,
+    options: { eTag?: string; comment?: string } = {},
+  ): Promise<{ page: WikiPage; eTag?: string }> {
+    const res = await this.http.requestRaw<WikiPage>(this.wikiPages(wiki), {
+      method: 'PUT',
+      query: { path, comment: options.comment, ...wikiVersionQuery(wiki) },
+      body: { content },
+      headers: options.eTag ? { 'If-Match': options.eTag } : undefined,
+      // A repeat after a lost response would fail as a conflict or "already exists", not succeed.
+      idempotent: false,
+    });
+    return { page: res.data, eTag: res.headers.get('etag') ?? undefined };
+  }
+
+  private wikiPages(wiki: WikiLocation): string {
+    return this.p(`wiki/wikis/${encodeURIComponent(wiki.id)}/pages`);
+  }
+}
+
+/** Where a wiki's pages are: the wiki, and for a code wiki the branch it is published from. */
+export interface WikiLocation {
+  id: string;
+  /** Branch of a code wiki, such as main. Undefined for a project wiki. */
+  branch?: string;
+}
+
+function wikiVersionQuery(wiki: WikiLocation): Record<string, string> {
+  return wiki.branch ? { 'versionDescriptor.version': wiki.branch, 'versionDescriptor.versionType': 'branch' } : {};
 }
 
 function listOf<T>(res: { value: T[] } | T[] | undefined): T[] {

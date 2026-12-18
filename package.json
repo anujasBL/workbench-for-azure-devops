@@ -2,7 +2,7 @@
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps: Pull Requests, Pipelines, Boards",
   "description": "Azure DevOps pull requests, pipelines, releases, boards and sprints in VS Code. Review and complete PRs, see what blocks them, approve deployments, run pipelines and update work items.",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "publisher": "semindra-labs",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -50,7 +50,8 @@
     "boards",
     "sprint",
     "devops",
-    "notifications"
+    "notifications",
+    "wiki"
   ],
   "extensionKind": [
     "workspace"
@@ -404,6 +405,11 @@
           "id": "adoWorkbench.sprint",
           "name": "Sprint",
           "icon": "media/views/sprint.svg"
+        },
+        {
+          "id": "adoWorkbench.wiki",
+          "name": "Wiki",
+          "icon": "media/views/wiki.svg"
         }
       ]
     },
@@ -466,6 +472,16 @@
       {
         "view": "adoWorkbench.sprint",
         "contents": "Sign in to Azure DevOps to see your team's current sprint.\n[Sign In](command:adoWorkbench.signIn)",
+        "when": "adoWorkbench.state == signedOut"
+      },
+      {
+        "view": "adoWorkbench.wiki",
+        "contents": "Open a folder whose git remote points at Azure DevOps to see its project's wikis.",
+        "when": "adoWorkbench.state == noRepo"
+      },
+      {
+        "view": "adoWorkbench.wiki",
+        "contents": "Sign in to Azure DevOps to read and edit wiki pages.\n[Sign In](command:adoWorkbench.signIn)",
         "when": "adoWorkbench.state == signedOut"
       }
     ],
@@ -903,6 +919,24 @@
         "title": "Group Sprint by State",
         "category": "Azure DevOps",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "adoWorkbench.wiki.refresh",
+        "title": "Refresh Wiki",
+        "category": "Azure DevOps",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "adoWorkbench.wiki.newPage",
+        "title": "New Wiki Page…",
+        "category": "Azure DevOps",
+        "icon": "$(add)"
+      },
+      {
+        "command": "adoWorkbench.wiki.openInBrowser",
+        "title": "Open Wiki in Browser",
+        "category": "Azure DevOps",
+        "icon": "$(link-external)"
       }
     ],
     "menus": {
@@ -1174,6 +1208,18 @@
         {
           "command": "adoWorkbench.sprint.groupByState",
           "when": "adoWorkbench.state == ready && adoWorkbench.sprint.groupBy == person"
+        },
+        {
+          "command": "adoWorkbench.wiki.refresh",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.wiki.newPage",
+          "when": "adoWorkbench.state == ready"
+        },
+        {
+          "command": "adoWorkbench.wiki.openInBrowser",
+          "when": "adoWorkbench.state == ready"
         }
       ],
       "view/title": [
@@ -1271,6 +1317,21 @@
           "command": "adoWorkbench.sprint.groupByState",
           "when": "view == adoWorkbench.sprint && adoWorkbench.state == ready && adoWorkbench.sprint.groupBy == person",
           "group": "2_view@1"
+        },
+        {
+          "command": "adoWorkbench.wiki.newPage",
+          "when": "view == adoWorkbench.wiki && adoWorkbench.state == ready",
+          "group": "navigation@1"
+        },
+        {
+          "command": "adoWorkbench.wiki.refresh",
+          "when": "view == adoWorkbench.wiki && adoWorkbench.state == ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "adoWorkbench.wiki.openInBrowser",
+          "when": "view == adoWorkbench.wiki && adoWorkbench.state == ready",
+          "group": "1_open@1"
         }
       ],
       "view/item/context": [
@@ -1653,6 +1714,21 @@
           "command": "adoWorkbench.workItems.linkPullRequest",
           "when": "view == adoWorkbench.sprint && viewItem == sprintItem",
           "group": "4_git@3"
+        },
+        {
+          "command": "adoWorkbench.wiki.newPage",
+          "when": "view == adoWorkbench.wiki && viewItem =~ /^wiki(Page)?$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "adoWorkbench.wiki.newPage",
+          "when": "view == adoWorkbench.wiki && viewItem =~ /^wiki(Page)?$/",
+          "group": "1_edit@1"
+        },
+        {
+          "command": "adoWorkbench.wiki.openInBrowser",
+          "when": "view == adoWorkbench.wiki && viewItem =~ /^wiki(Page)?$/",
+          "group": "2_open@1"
         }
       ],
       "comments/commentThread/context": [
@@ -1714,6 +1790,13 @@
         {
           "command": "adoWorkbench.workItems.setArea",
           "group": "2_planning@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "adoWorkbench.wiki.openInBrowser",
+          "when": "resourceScheme == adowiki",
+          "group": "navigation@90"
         }
       ]
     },

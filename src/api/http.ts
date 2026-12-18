@@ -53,6 +53,8 @@ export interface RequestOptions {
   /** Overrides the default api-version. Pass null to omit it. */
   apiVersion?: string | null;
   contentType?: string;
+  /** Extra request headers, such as If-Match. They cannot replace Authorization or Accept. */
+  headers?: Record<string, string>;
   /** 'json' (default) or 'text'. */
   responseType?: 'json' | 'text';
   signal?: AbortSignal;
@@ -131,6 +133,7 @@ export class HttpClient {
       await this.waitForThrottle(opts.signal);
       const creds = await this.credentials.getCredentials();
       const headers: Record<string, string> = {
+        ...opts.headers,
         Authorization: creds.authorization,
         Accept: opts.responseType === 'text' ? 'text/plain' : 'application/json',
         'X-TFS-FedAuthRedirect': 'Suppress',

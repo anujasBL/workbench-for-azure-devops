@@ -714,3 +714,36 @@ export interface TeamSettingsIteration {
 export interface IterationWorkItems {
   workItemRelations?: Array<{ rel?: string | null; source?: { id: number } | null; target?: { id: number } | null }>;
 }
+
+// -------------------------------------------------------------------- wiki
+
+/** projectWiki: the project's own wiki. codeWiki: a folder of a repository published as a wiki. */
+export type WikiType = 'projectWiki' | 'codeWiki';
+
+export interface WikiV2 {
+  id: string;
+  name: string;
+  type: WikiType;
+  projectId?: string;
+  repositoryId?: string;
+  /** Folder of the repository that a code wiki publishes, such as /docs. */
+  mappedPath?: string;
+  /** Published branches of a code wiki. A project wiki has one, wikiMaster. */
+  versions?: Array<{ version: string }>;
+  /** The wiki in the web UI. */
+  remoteUrl?: string;
+}
+
+export interface WikiPage {
+  id?: number;
+  /** Page path from the wiki root, such as /Onboarding/Getting Started. The root is /. */
+  path: string;
+  order?: number;
+  isParentPage?: boolean;
+  gitItemPath?: string;
+  /** Markdown, when asked for with includeContent. */
+  content?: string;
+  /** The page in the web UI. */
+  remoteUrl?: string;
+  subPages?: WikiPage[];
+}

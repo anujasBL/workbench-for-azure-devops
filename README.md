@@ -1,6 +1,6 @@
 # Workbench for Azure DevOps
 
-Azure DevOps pull requests, pipelines, releases, work items and sprints in VS Code, for **Azure DevOps Services** (dev.azure.com).
+Azure DevOps pull requests, pipelines, releases, work items, sprints and wikis in VS Code, for **Azure DevOps Services** (dev.azure.com).
 
 ![A tour of the extension: the side bar, a pull request with the checks that block it, its changed files, a pipeline run waiting for approval, a classic release and a work item](media/promo/tour.gif)
 
@@ -11,6 +11,7 @@ Azure DevOps pull requests, pipelines, releases, work items and sprints in VS Co
 - **Go from a failed build to the line that broke it.** Errors and log entries link to your local files.
 - **Approve deployments.** YAML pipeline approvals and classic release approvals waiting for you are at the top of their views.
 - **Work your sprint.** Create, edit and link work items, change their state, and start a branch from one.
+- **Edit the wiki.** Open a wiki page as Markdown in the editor and save it back to Azure DevOps.
 - **Get notified** when your run finishes, someone votes, or a review or release approval is waiting for you.
 
 It is free and open source (MIT), and sends no telemetry.
@@ -26,6 +27,7 @@ The extension reads the git remote of the folder you have open, works out the or
 - [Releases](#releases)
 - [Work items](#work-items)
 - [Sprint](#sprint)
+- [Wiki](#wiki)
 - [Notifications and badges](#notifications-and-badges)
 - [Settings](#settings)
 - [Privacy and security](#privacy-and-security)
@@ -82,6 +84,7 @@ Create an organization-scoped token at `https://dev.azure.com/{org}/_usersSettin
 | Build: Read & execute | `vso.build_execute` | Pipeline runs, logs, artifacts, re-running jobs and stages, running pipelines, and approving YAML pipeline approvals |
 | Work Items: Read & write | `vso.work_write` | Work items, queries, state changes, comments, links |
 | Release: Read, write, execute & manage | `vso.release_manage` | Classic releases: create and abandon releases, deploy and cancel stages, read deployment logs, approve and reject. *Manage* is the only Release scope that allows approving; if you don't approve releases, `vso.release_execute` (Read, write & execute) is enough for everything else. |
+| Wiki: Read & write | `vso.wiki_write` | Reading and editing wiki pages. Saving a page in a code wiki also needs Code: Read & write |
 | Project and Team: Read | `vso.project` | Your teams, for the **Sprint** view and the reviewer list when creating a pull request |
 | User Profile: Read | `vso.profile` | Identifying you (for "Created by me" and votes) |
 
@@ -334,6 +337,18 @@ The line above the list shows the team, the sprint dates, working days left, how
 
 Drag-and-drop between columns is out of scope; use **Change State**.
 
+## Wiki
+
+The **Wiki** view shows the project wiki and any code wikis (wikis published from a folder of a repository), with their pages in the same order as in Azure DevOps.
+
+- Click a page to open it as a Markdown file in the editor. Use VS Code's **Open Preview** (the preview icon in the editor title) to see it rendered.
+- Save with **Ctrl+S** (**Cmd+S** on macOS) to update the page in Azure DevOps. In a code wiki, each save is a commit to the wiki's branch.
+- A save is rejected if someone else changed the page after you opened it, so their changes are never overwritten. Copy your text, use **Revert File** to load their version, and add your changes again.
+- **New Wiki Page…**: the + icon in the view title adds a page at the top level. On a wiki or a page (right-click, or the + button on the row), it adds a page inside it.
+- **Open Wiki in Browser**: in the view's **…** menu, on a wiki or page, and in the editor title of an open page.
+
+Closing a page and opening it again loads the latest version. Pages can't be renamed, moved or deleted from VS Code yet.
+
 ## Notifications and badges
 
 While VS Code is focused, the extension checks every minute (every 15 seconds while one of your runs is in progress) and tells you when:
@@ -399,7 +414,6 @@ The following are out of scope for this version:
 - Azure DevOps Server (on-premises)
 - TFVC
 - Test plans
-- Wikis
 - Board drag-and-drop
 - AI features
 
@@ -410,6 +424,7 @@ Known gaps:
 - Checking out pull requests from forks.
 - Team reviewer groups: **Waiting for my review** lists only pull requests where you are a reviewer yourself.
 - Images in descriptions that are stored as Azure DevOps attachments don't display, because they need authentication.
+- Wiki previews use VS Code's Markdown preview, so wiki-only syntax such as `[[_TOC_]]`, Mermaid diagrams, @mentions and #work item links isn't rendered, and images stored as wiki attachments don't display.
 - Classic release approvals can't be reassigned or deferred ("Approve with deferred deployment") from VS Code, because the Release Approvals API has no documented way to do either; use **Open in Browser**. Gates can't be ignored from VS Code. Scheduled deployments aren't shown.
 - YAML pipeline approvals can be reassigned only to people in your teams.
 - **Run Pipeline…** reads runtime parameters only from pipelines whose YAML is in Azure Repos, and only from the pipeline's own file, not from templates it extends.
@@ -448,7 +463,7 @@ Layout:
 | `src/auth/` | Microsoft sign-in and personal access tokens |
 | `src/remote/` | Git remote URL parsing |
 | `src/connection.ts` | Finds the repository, signs in, and exposes the client |
-| `src/pr/`, `src/pipelines/`, `src/releases/`, `src/workitems/`, `src/sprint/`, `src/notifications/` | The features |
+| `src/pr/`, `src/pipelines/`, `src/releases/`, `src/workitems/`, `src/sprint/`, `src/wiki/`, `src/notifications/` | The features |
 | `test/unit/` | Mocha unit tests, with no VS Code dependency |
 | `test/integration/` | Extension-host smoke test |
 | `test/screenshots/` | Sample data and the script that takes the screenshots. Never part of the published extension |
