@@ -26,7 +26,7 @@ const PORT = 9339;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * views: which of the five views are open; the others are collapsed.
+ * views: which of the six views are open; the others are collapsed.
  * expand: tree rows to expand, in order, by their label.
  * commands: run once the side bar is ready, to open something next to it.
  * clicks: where to click in the editor area afterwards, as [x, y] from its corner.
@@ -42,11 +42,11 @@ const panel = (height, command, clicks = []) => ({
 const SCENES = {
   'side-bar': {
     width: 1280,
-    height: 1000,
+    height: 1180,
     sideBarWidth: 420,
     commands: [['adoWorkbench.pr.open', 214]],
-    views: ['Pull Requests', 'Pipelines', 'Releases', 'Work Items', 'Sprint'],
-    expand: ['Fabrikam Web'],
+    views: ['Pull Requests', 'Pipelines', 'Releases', 'Work Items', 'Sprint', 'Wiki'],
+    expand: ['Fabrikam Web', 'Onboarding'],
   },
   'pull-request': panel(676, ['adoWorkbench.pr.open', 214]),
   'pull-request-files': panel(860, ['adoWorkbench.pr.open', 214], [[135, 142]]),
@@ -246,7 +246,7 @@ async function arrangeSideBar(window, scene) {
 
 async function capture(window, name, scene, outDir, startCommands) {
   await window.send('Emulation.setDeviceMetricsOverride', { width: scene.width, height: scene.height, deviceScaleFactor: 1, mobile: false });
-  await until('the Azure DevOps views', async () => (await window.evaluate(PANE_HEADERS)).length >= 5);
+  await until('the Azure DevOps views', async () => (await window.evaluate(PANE_HEADERS)).length >= 6);
   if (scene.views) {
     await arrangeSideBar(window, scene);
   } else {

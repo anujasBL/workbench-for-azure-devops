@@ -18,7 +18,7 @@ It is free and open source (MIT), and sends no telemetry.
 
 The extension reads the git remote of the folder you have open, works out the organization, project and repository, and signs you in with your Microsoft account. You don't need to configure anything for a repository hosted on dev.azure.com or visualstudio.com.
 
-![The Azure DevOps side bar in VS Code with its five views open (Pull Requests, Pipelines, Releases, Work Items and Sprint), next to a pull request that shows why it cannot complete yet](media/screenshots/side-bar.png)
+![The Azure DevOps side bar in VS Code with its six views open (Pull Requests, Pipelines, Releases, Work Items, Sprint and Wiki), next to a pull request that shows why it cannot complete yet](media/screenshots/side-bar.png)
 
 - [Install](#install)
 - [Sign in](#sign-in)

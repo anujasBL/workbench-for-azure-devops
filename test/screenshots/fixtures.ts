@@ -27,6 +27,8 @@ import type {
   TeamSettingsIteration,
   TimelineRecord,
   WebApiTeam,
+  WikiPage,
+  WikiV2,
   WorkItem,
   WorkItemComment,
 } from '../../src/api/types';
@@ -527,3 +529,23 @@ export const ITERATION_RELATIONS = [
   top(4512),
   top(4530),
 ];
+
+// -------------------------------------------------------------------- wiki
+
+export const WIKIS: WikiV2[] = [
+  { id: 'wiki-project', name: 'Fabrikam.wiki', type: 'projectWiki', versions: [{ version: 'wikiMaster' }] },
+  { id: 'wiki-docs', name: 'Fabrikam Web docs', type: 'codeWiki', mappedPath: '/docs', versions: [{ version: 'main' }] },
+];
+
+const page = (path: string, order: number, subPages: WikiPage[] = []): WikiPage => ({ path, order, subPages, isParentPage: subPages.length > 0 });
+
+export const WIKI_TREES: Record<string, WikiPage> = {
+  'wiki-project': page('/', 0, [
+    page('/Home', 0),
+    page('/Onboarding', 1, [page('/Onboarding/Getting Started', 0), page('/Onboarding/Dev Environment', 1)]),
+    page('/Architecture', 2),
+    page('/Release Process', 3),
+    page('/Runbooks', 4, [page('/Runbooks/Rollback', 0)]),
+  ]),
+  'wiki-docs': page('/', 0, [page('/API', 0), page('/Contributing', 1)]),
+};

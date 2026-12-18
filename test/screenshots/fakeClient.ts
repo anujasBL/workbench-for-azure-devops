@@ -54,6 +54,9 @@ const answers: Record<string, (...args: never[]) => unknown> = {
   getTeamMembers: () => data.TEAM_MEMBERS,
   getCurrentIteration: () => data.ITERATION,
   getIterationWorkItems: () => data.ITERATION_RELATIONS,
+
+  listWikis: () => data.WIKIS,
+  getWikiPageTree: (wiki: { id: string }) => data.WIKI_TREES[wiki.id],
 };
 
 /** Unknown calls fail loudly: the capture script shows them, so the sample data can be extended. */
