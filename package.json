@@ -1,7 +1,7 @@
 {
   "name": "ado-workbench",
   "displayName": "Workbench for Azure DevOps: Pull Requests, Pipelines, Boards",
-  "description": "Azure DevOps pull requests, pipelines, releases, boards and sprints in VS Code. Review and complete PRs, see what blocks them, approve deployments, run pipelines and update work items.",
+  "description": "Azure DevOps pull requests, pipelines, releases, boards, sprints and wikis in VS Code. Review and complete PRs, see what blocks them, approve deployments, run pipelines, update work items and edit wiki pages.",
   "version": "1.2.0",
   "publisher": "semindra-labs",
   "icon": "media/icon.png",

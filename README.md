@@ -435,7 +435,7 @@ Known gaps:
 
 - **Nothing shows up.** Run **Azure DevOps: Show Connection**. If it says *noRepo*, the folder's remotes aren't Azure DevOps URLs. Check with `git remote -v`.
 - **"Azure DevOps rejected your Microsoft sign-in".** Personal Microsoft accounts, and accounts outside the organization's tenant, can't use Entra sign-in. Set `adoWorkbench.tenant` or use a personal access token.
-- **403 / "missing a required scope".** Your token is missing one of the scopes listed in [Personal access token](#personal-access-token). If only the Releases view shows *No access*, the token is missing the Release scope. If the Sprint view shows *No access to teams or sprints*, or no reviewers are offered when creating a pull request, the token is missing **Project and Team: Read**.
+- **403 / "missing a required scope".** Your token is missing one of the scopes listed in [Personal access token](#personal-access-token). If only the Releases view shows *No access*, the token is missing the Release scope. If the Sprint view shows *No access to teams or sprints*, or no reviewers are offered when creating a pull request, the token is missing **Project and Team: Read**. If the Wiki view shows *No access to the wiki*, the token is missing **Wiki: Read & write**.
 - **Checks say "Branch policies could not be loaded".** The policy API needs Code (read). The rest of the pull request still works.
 - **Details.** **Azure DevOps: Show Output** opens the extension's log. To see each request, set the log level to *Debug* (Command Palette: **Developer: Set Log Level…**).
 
